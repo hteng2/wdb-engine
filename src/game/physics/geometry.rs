@@ -160,31 +160,47 @@ pub(super) fn cross_fv(s: f64, a: V2) -> V2 {
     V2::new(-s * a.y, s * a.x)
 }
 
-/// Reference `b2Math.MulTMV(A, v)`: `(Dot(v, col1), Dot(v, col2))`.
-pub(super) fn mul_tmv(angle: f64, v: V2) -> V2 {
-    let c = safe_cos(angle);
-    let s = safe_sin(angle);
-    V2::new(v.x * c + v.y * s, v.x * -s + v.y * c)
+/// Cached SafeTrig sin/cos for an angle used across a group of geometry ops.
+#[derive(Clone, Copy)]
+pub(super) struct Rot {
+    pub(super) c: f64,
+    pub(super) s: f64,
 }
 
-pub(super) struct DistanceProxy {
-    vertices: SmallVec<[V2; 8]>,
+impl Rot {
+    #[inline]
+    pub(super) fn from_angle(angle: f64) -> Self {
+        Self {
+            c: safe_cos(angle),
+            s: safe_sin(angle),
+        }
+    }
+    /// Same formula as `V2::rotated(angle)`.
+    #[inline]
+    pub(super) fn rot(self, v: V2) -> V2 {
+        V2::new(v.x * self.c - v.y * self.s, v.x * self.s + v.y * self.c)
+    }
+    /// Same formula as reference `b2Math.MulTMV(A, v)`.
+    #[inline]
+    pub(super) fn mul_tmv(self, v: V2) -> V2 {
+        V2::new(v.x * self.c + v.y * self.s, v.x * -self.s + v.y * self.c)
+    }
+}
+
+pub(super) struct DistanceProxy<'a> {
+    vertices: &'a [V2],
     radius: f64,
 }
 
-impl DistanceProxy {
-    pub(super) fn from_fixture(f: &Fixture) -> Self {
+impl<'a> DistanceProxy<'a> {
+    pub(super) fn from_fixture(f: &'a Fixture) -> Self {
         match f.shape.as_ref() {
-            LocalShape::Circle { c, r } => {
-                let mut vertices = SmallVec::new();
-                vertices.push(*c);
-                Self {
-                    vertices,
-                    radius: *r,
-                }
-            }
+            LocalShape::Circle { c, r } => Self {
+                vertices: std::slice::from_ref(c),
+                radius: *r,
+            },
             _ => Self {
-                vertices: local_polygon(f.shape.as_ref()).verts.clone(),
+                vertices: local_polygon(f.shape.as_ref()).verts.as_slice(),
                 radius: POLY_RADIUS,
             },
         }
@@ -248,12 +264,12 @@ impl Simplex {
     fn read_cache(
         &mut self,
         cache: &SimplexCache,
-        proxy_a: &DistanceProxy,
+        proxy_a: &DistanceProxy<'_>,
         pos_a: V2,
-        ang_a: f64,
-        proxy_b: &DistanceProxy,
+        rot_a: Rot,
+        proxy_b: &DistanceProxy<'_>,
         pos_b: V2,
-        ang_b: f64,
+        rot_b: Rot,
     ) {
         self.count = cache.count;
         for i in 0..self.count {
@@ -262,8 +278,8 @@ impl Simplex {
             v.index_b = cache.index_b[i];
             let w_a_local = proxy_a.vertices[v.index_a];
             let w_b_local = proxy_b.vertices[v.index_b];
-            v.wa = xf_point(pos_a, ang_a, w_a_local);
-            v.wb = xf_point(pos_b, ang_b, w_b_local);
+            v.wa = pos_a + rot_a.rot(w_a_local);
+            v.wb = pos_b + rot_b.rot(w_b_local);
             v.w = v.wb - v.wa;
             v.a = 0.0;
         }
@@ -280,8 +296,8 @@ impl Simplex {
             v.index_b = 0;
             let w_a_local = proxy_a.vertices[0];
             let w_b_local = proxy_b.vertices[0];
-            v.wa = xf_point(pos_a, ang_a, w_a_local);
-            v.wb = xf_point(pos_b, ang_b, w_b_local);
+            v.wa = pos_a + rot_a.rot(w_a_local);
+            v.wb = pos_b + rot_b.rot(w_b_local);
             v.w = v.wb - v.wa;
             self.count = 1;
         }
@@ -454,16 +470,16 @@ impl Simplex {
 /// `b2Distance.Distance` with `useRadii = false` (only the core distance and
 /// cache matter to `b2TimeOfImpact`).
 pub(super) fn distance_gjk(
-    proxy_a: &DistanceProxy,
+    proxy_a: &DistanceProxy<'_>,
     pos_a: V2,
-    ang_a: f64,
-    proxy_b: &DistanceProxy,
+    rot_a: Rot,
+    proxy_b: &DistanceProxy<'_>,
     pos_b: V2,
-    ang_b: f64,
+    rot_b: Rot,
     cache: &mut SimplexCache,
 ) -> f64 {
     let mut simplex = Simplex::new();
-    simplex.read_cache(cache, proxy_a, pos_a, ang_a, proxy_b, pos_b, ang_b);
+    simplex.read_cache(cache, proxy_a, pos_a, rot_a, proxy_b, pos_b, rot_b);
     let k_max_iters = 20;
     let mut save_a = [0usize; 3];
     let mut save_b = [0usize; 3];
@@ -496,10 +512,10 @@ pub(super) fn distance_gjk(
         let idx = simplex.count;
         {
             let vertex = &mut simplex.v[idx];
-            vertex.index_a = proxy_a.get_support(mul_tmv(ang_a, -d));
-            vertex.wa = xf_point(pos_a, ang_a, proxy_a.vertices[vertex.index_a]);
-            vertex.index_b = proxy_b.get_support(mul_tmv(ang_b, d));
-            vertex.wb = xf_point(pos_b, ang_b, proxy_b.vertices[vertex.index_b]);
+            vertex.index_a = proxy_a.get_support(rot_a.mul_tmv(-d));
+            vertex.wa = pos_a + rot_a.rot(proxy_a.vertices[vertex.index_a]);
+            vertex.index_b = proxy_b.get_support(rot_b.mul_tmv(d));
+            vertex.wb = pos_b + rot_b.rot(proxy_b.vertices[vertex.index_b]);
             vertex.w = vertex.wb - vertex.wa;
         }
         iter += 1;
@@ -536,12 +552,12 @@ impl SeparationFunction {
     fn initialize(
         &mut self,
         cache: &SimplexCache,
-        proxy_a: &DistanceProxy,
+        proxy_a: &DistanceProxy<'_>,
         pos_a: V2,
-        ang_a: f64,
-        proxy_b: &DistanceProxy,
+        rot_a: Rot,
+        proxy_b: &DistanceProxy<'_>,
         pos_b: V2,
-        ang_b: f64,
+        rot_b: Rot,
     ) {
         let count = cache.count;
         let local_point_a1;
@@ -559,8 +575,8 @@ impl SeparationFunction {
             self.stype = SEP_POINTS;
             let local_point_a = proxy_a.vertices[cache.index_a[0]];
             let local_point_b = proxy_b.vertices[cache.index_b[0]];
-            let pa = xf_point(pos_a, ang_a, local_point_a);
-            let pb = xf_point(pos_b, ang_b, local_point_b);
+            let pa = pos_a + rot_a.rot(local_point_a);
+            let pb = pos_b + rot_b.rot(local_point_b);
             point_ax = pa.x;
             point_ay = pa.y;
             point_bx = pb.x;
@@ -573,13 +589,11 @@ impl SeparationFunction {
             local_point_b1 = proxy_b.vertices[cache.index_b[0]];
             self.local_point = (local_point_a1 + local_point_a2) * 0.5;
             self.axis = js_norm(cross_vf(local_point_a2 - local_point_a1, 1.0));
-            let normal = mul_tmv(ang_a, self.axis); // placeholder overwritten below
-            let _ = normal;
-            let normal = self.axis.rotated(ang_a);
+            let normal = rot_a.rot(self.axis);
             normal_x = normal.x;
             normal_y = normal.y;
-            let pa = xf_point(pos_a, ang_a, self.local_point);
-            let pb = xf_point(pos_b, ang_b, local_point_b1);
+            let pa = pos_a + rot_a.rot(self.local_point);
+            let pb = pos_b + rot_b.rot(local_point_b1);
             point_ax = pa.x;
             point_ay = pa.y;
             point_bx = pb.x;
@@ -597,11 +611,11 @@ impl SeparationFunction {
             let local_point_a = proxy_a.vertices[cache.index_a[0]];
             self.local_point = (local_point_b1 + local_point_b2) * 0.5;
             self.axis = js_norm(cross_vf(local_point_b2 - local_point_b1, 1.0));
-            let normal = self.axis.rotated(ang_b);
+            let normal = rot_b.rot(self.axis);
             normal_x = normal.x;
             normal_y = normal.y;
-            let pb = xf_point(pos_b, ang_b, self.local_point);
-            let pa = xf_point(pos_a, ang_a, local_point_a);
+            let pb = pos_b + rot_b.rot(self.local_point);
+            let pa = pos_a + rot_a.rot(local_point_a);
             point_bx = pb.x;
             point_by = pb.y;
             point_ax = pa.x;
@@ -615,57 +629,58 @@ impl SeparationFunction {
 
     fn evaluate(
         &self,
-        proxy_a: &DistanceProxy,
+        proxy_a: &DistanceProxy<'_>,
         pos_a: V2,
-        ang_a: f64,
-        proxy_b: &DistanceProxy,
+        rot_a: Rot,
+        proxy_b: &DistanceProxy<'_>,
         pos_b: V2,
-        ang_b: f64,
+        rot_b: Rot,
     ) -> f64 {
         match self.stype {
             SEP_POINTS => {
-                let axis_a = mul_tmv(ang_a, self.axis);
-                let axis_b = mul_tmv(ang_b, -self.axis);
+                let axis_a = rot_a.mul_tmv(self.axis);
+                let axis_b = rot_b.mul_tmv(-self.axis);
                 let local_a = proxy_a.get_support_vertex(axis_a);
                 let local_b = proxy_b.get_support_vertex(axis_b);
-                let pa = xf_point(pos_a, ang_a, local_a);
-                let pb = xf_point(pos_b, ang_b, local_b);
+                let pa = pos_a + rot_a.rot(local_a);
+                let pb = pos_b + rot_b.rot(local_b);
                 (pb.x - pa.x) * self.axis.x + (pb.y - pa.y) * self.axis.y
             }
             SEP_FACE_A => {
-                let normal = self.axis.rotated(ang_a);
-                let pa = xf_point(pos_a, ang_a, self.local_point);
-                let axis_b = mul_tmv(ang_b, -normal);
+                let normal = rot_a.rot(self.axis);
+                let pa = pos_a + rot_a.rot(self.local_point);
+                let axis_b = rot_b.mul_tmv(-normal);
                 let local_b = proxy_b.get_support_vertex(axis_b);
-                let pb = xf_point(pos_b, ang_b, local_b);
+                let pb = pos_b + rot_b.rot(local_b);
                 (pb.x - pa.x) * normal.x + (pb.y - pa.y) * normal.y
             }
             _ => {
-                let normal = self.axis.rotated(ang_b);
-                let pb = xf_point(pos_b, ang_b, self.local_point);
-                let axis_a = mul_tmv(ang_a, -normal);
+                let normal = rot_b.rot(self.axis);
+                let pb = pos_b + rot_b.rot(self.local_point);
+                let axis_a = rot_a.mul_tmv(-normal);
                 let local_a = proxy_a.get_support_vertex(axis_a);
-                let pa = xf_point(pos_a, ang_a, local_a);
+                let pa = pos_a + rot_a.rot(local_a);
                 (pa.x - pb.x) * normal.x + (pa.y - pb.y) * normal.y
             }
         }
     }
 }
 
-pub(super) fn sweep_transform(c0: V2, a0: f64, c: V2, a: f64, alpha: f64, lc: V2) -> (V2, f64) {
+pub(super) fn sweep_transform(c0: V2, a0: f64, c: V2, a: f64, alpha: f64, lc: V2) -> (V2, Rot) {
     let center = c0 * (1.0 - alpha) + c * alpha;
     let angle = a0 * (1.0 - alpha) + a * alpha;
-    (center - lc.rotated(angle), angle)
+    let rot = Rot::from_angle(angle);
+    (center - rot.rot(lc), rot)
 }
 
 pub(super) fn time_of_impact_exact(
-    proxy_a: &DistanceProxy,
+    proxy_a: &DistanceProxy<'_>,
     a_c0: V2,
     a_a0: f64,
     a_c: V2,
     a_a: f64,
     a_lc: V2,
-    proxy_b: &DistanceProxy,
+    proxy_b: &DistanceProxy<'_>,
     b_c0: V2,
     b_a0: f64,
     b_c: V2,
@@ -686,16 +701,16 @@ pub(super) fn time_of_impact_exact(
     };
 
     loop {
-        let (ax, aa) = sweep_transform(a_c0, a_a0, a_c, a_a, alpha, a_lc);
-        let (bx, ba) = sweep_transform(b_c0, b_a0, b_c, b_a, alpha, b_lc);
+        let (ax, ra) = sweep_transform(a_c0, a_a0, a_c, a_a, alpha, a_lc);
+        let (bx, rb) = sweep_transform(b_c0, b_a0, b_c, b_a, alpha, b_lc);
 
-        let distance = distance_gjk(proxy_a, ax, aa, proxy_b, bx, ba, &mut cache);
+        let distance = distance_gjk(proxy_a, ax, ra, proxy_b, bx, rb, &mut cache);
         if distance <= 0.0 {
             alpha = 1.0;
             break;
         }
-        fcn.initialize(&cache, proxy_a, ax, aa, proxy_b, bx, ba);
-        let separation = fcn.evaluate(proxy_a, ax, aa, proxy_b, bx, ba);
+        fcn.initialize(&cache, proxy_a, ax, ra, proxy_b, bx, rb);
+        let separation = fcn.evaluate(proxy_a, ax, ra, proxy_b, bx, rb);
         if separation <= 0.0 {
             alpha = 1.0;
             break;
@@ -719,9 +734,9 @@ pub(super) fn time_of_impact_exact(
             let mut x1 = alpha;
             let mut x2 = 1.0;
             let mut f1 = separation;
-            let (bx2, ba2) = sweep_transform(b_c0, b_a0, b_c, b_a, x2, b_lc);
-            let (ax2, aa2) = sweep_transform(a_c0, a_a0, a_c, a_a, x2, a_lc);
-            let mut f2 = fcn.evaluate(proxy_a, ax2, aa2, proxy_b, bx2, ba2);
+            let (bx2, rb2) = sweep_transform(b_c0, b_a0, b_c, b_a, x2, b_lc);
+            let (ax2, ra2) = sweep_transform(a_c0, a_a0, a_c, a_a, x2, a_lc);
+            let mut f2 = fcn.evaluate(proxy_a, ax2, ra2, proxy_b, bx2, rb2);
             if f2 >= target {
                 alpha = 1.0;
                 break;
@@ -733,9 +748,9 @@ pub(super) fn time_of_impact_exact(
                 } else {
                     0.5 * (x1 + x2)
                 };
-                let (axr, aar) = sweep_transform(a_c0, a_a0, a_c, a_a, x, a_lc);
-                let (bxr, bar) = sweep_transform(b_c0, b_a0, b_c, b_a, x, b_lc);
-                let f = fcn.evaluate(proxy_a, axr, aar, proxy_b, bxr, bar);
+                let (axr, rar) = sweep_transform(a_c0, a_a0, a_c, a_a, x, a_lc);
+                let (bxr, rbr) = sweep_transform(b_c0, b_a0, b_c, b_a, x, b_lc);
+                let f = fcn.evaluate(proxy_a, axr, rar, proxy_b, bxr, rbr);
                 if (f - target).abs() < 0.025 * tolerance {
                     new_alpha = x;
                     break;
@@ -805,10 +820,6 @@ pub(super) fn local_polygon(shape: &LocalShape) -> &LocalPoly {
         LocalShape::Box { poly, .. } | LocalShape::Poly { poly, .. } => poly,
         LocalShape::Circle { .. } => &EMPTY_LOCAL_POLY,
     }
-}
-
-pub(super) fn xf_point(pos: V2, angle: f64, local: V2) -> V2 {
-    pos + local.rotated(angle)
 }
 
 #[inline]

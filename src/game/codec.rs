@@ -1,8 +1,6 @@
 //! bonk.io database map codec (port of `Y.decodeFromDatabase` /
 //! `Y.encodeToDatabase` / `work/decode_map.js`): LZString (URI-safe) → base64 →
-//! big-endian binary. Also holds the LZString compressor and the state-string
-//! framing (PSON → base64 → LZString → first-100-chars case swap) used by the
-//! live-match netcode.
+//! big-endian binary.
 
 use super::map::*;
 use serde_json::Value;
@@ -1055,45 +1053,6 @@ pub fn encode_map_string(map: &MapFile) -> String {
     lzstring_compress_uri(b64.as_bytes())
 }
 
-// ---------------------------------------------------------------------------
-// Netcode state string framing
-// ---------------------------------------------------------------------------
-
-/// Swap the case of ASCII letters in the first 100 characters (the reference
-/// client does this on state/replay strings; it is an involution).
-pub fn swap100(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for (i, c) in s.chars().enumerate() {
-        if i <= 100 && c.is_ascii_alphabetic() {
-            if c.is_ascii_lowercase() {
-                out.push(c.to_ascii_uppercase());
-            } else {
-                out.push(c.to_ascii_lowercase());
-            }
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
-
-/// Decode a wire state string: swap → LZString → base64 → PSON.
-pub fn decode_state_string(s: &str) -> Result<Value, String> {
-    let unswapped = swap100(s);
-    let b64 = lzstring_decompress_uri(&unswapped)
-        .ok_or_else(|| "LZString decompression failed".to_string())?;
-    let raw = base64_decode(&b64)?;
-    crate::pson::decode(&raw)
-}
-
-/// Encode a state object to a wire state string.
-pub fn encode_state_string(v: &Value) -> String {
-    let raw = crate::pson::encode(v);
-    let b64 = base64_encode(&raw);
-    let lz = lzstring_compress_uri(b64.as_bytes());
-    swap100(&lz)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1126,33 +1085,6 @@ mod tests {
                 "LZString mismatch for {:?}",
                 input
             );
-        }
-    }
-
-    #[test]
-    fn swap100_is_involution() {
-        let s = "AbCdEf...xyz0987654321-_.!~*'()";
-        assert_eq!(swap100(&swap100(s)), s);
-        let long = "aB".repeat(80);
-        let swapped = swap100(&long);
-        assert_eq!(swap100(&swapped), long);
-    }
-
-    #[test]
-    fn state_string_matches_reference_vectors() {
-        let text = match std::fs::read_to_string("work/state_vectors.json") {
-            Ok(t) => t,
-            Err(_) => return,
-        };
-        let vectors: Vec<Value> = serde_json::from_str(&text).unwrap();
-        for v in vectors {
-            let state = v["state"].as_str().unwrap();
-            let json = &v["json"];
-            // Decoding the reference string must produce the same object.
-            let decoded = decode_state_string(state).unwrap();
-            assert_eq!(canonical(&decoded), canonical(json));
-            // Re-encoding must reproduce the exact reference string.
-            assert_eq!(encode_state_string(json), state);
         }
     }
 
@@ -1215,8 +1147,8 @@ mod tests {
             assert_eq!(a.restitution, b.restitution, "fixture {i} restitution");
             assert_eq!(a.density, b.density, "fixture {i} density");
         }
-        let pa = crate::game::netmatch::normalized_physics(&map).0;
-        let pb = crate::game::netmatch::normalized_physics(&dec).0;
+        let pa = crate::game::simulation::normalized_physics(&map).0;
+        let pb = crate::game::simulation::normalized_physics(&dec).0;
         fn same(a: &Value, b: &Value) -> bool {
             match (a, b) {
                 (Value::Number(x), Value::Number(y)) => x.as_f64().unwrap() == y.as_f64().unwrap(),
@@ -1309,8 +1241,8 @@ mod tests {
             };
             let enc = encode_map_string(&map);
             let dec = decode_map_string(&enc).unwrap();
-            let pa = crate::game::netmatch::normalized_physics(&map).0;
-            let pb = crate::game::netmatch::normalized_physics(&dec).0;
+            let pa = crate::game::simulation::normalized_physics(&map).0;
+            let pb = crate::game::simulation::normalized_physics(&dec).0;
             assert!(
                 same(&pa, &pb),
                 "normalized physics differs after codec roundtrip for {}",
@@ -1388,29 +1320,5 @@ mod tests {
             "expected to round-trip the mirrored maps, got {}",
             count
         );
-    }
-
-    fn canonical(v: &Value) -> String {
-        match v {
-            Value::Number(n) => format!("{}", n.as_f64().unwrap_or(0.0)),
-            Value::Array(a) => format!(
-                "[{}]",
-                a.iter().map(canonical).collect::<Vec<_>>().join(",")
-            ),
-            Value::Object(m) => {
-                let mut keys: Vec<_> = m.keys().cloned().collect();
-                keys.sort();
-                format!(
-                    "{{{}}}",
-                    keys.into_iter()
-                        .map(|k| format!("{}:{}", k, canonical(&m[&k])))
-                        .collect::<Vec<_>>()
-                        .join(",")
-                )
-            }
-            Value::String(s) => format!("{:?}", s),
-            Value::Bool(b) => b.to_string(),
-            Value::Null => "null".into(),
-        }
     }
 }

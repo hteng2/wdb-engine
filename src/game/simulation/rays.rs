@@ -9,22 +9,6 @@ pub(super) fn h1_gear_ref(h: JointHandle) -> GearRef {
     }
 }
 
-pub(super) fn local_shape_verts(shape: &LocalShape) -> Vec<V2> {
-    match shape {
-        LocalShape::Box { c, half, a, .. } => {
-            let raw = [
-                V2::new(-half.x, -half.y),
-                V2::new(half.x, -half.y),
-                V2::new(half.x, half.y),
-                V2::new(-half.x, half.y),
-            ];
-            raw.iter().map(|p| *c + p.rotated(*a)).collect()
-        }
-        LocalShape::Poly { pts, .. } => pts.clone(),
-        LocalShape::Circle { .. } => Vec::new(),
-    }
-}
-
 pub(super) fn closest_on_segment(p: V2, a: V2, b: V2) -> V2 {
     let ab = b - a;
     let t = (p - a).dot(ab) / ab.dot(ab);
@@ -58,7 +42,12 @@ pub(super) fn ray_circle_fraction(p0: V2, p1: V2, c: V2, r: f64) -> Option<f64> 
     }
 }
 
-pub(super) fn ray_poly_fraction(local_p0: V2, local_p1: V2, verts: &[V2]) -> Option<f64> {
+pub(super) fn ray_poly_fraction(
+    local_p0: V2,
+    local_p1: V2,
+    verts: &[V2],
+    normals: &[V2],
+) -> Option<f64> {
     if verts.len() < 3 {
         return None;
     }
@@ -67,9 +56,7 @@ pub(super) fn ray_poly_fraction(local_p0: V2, local_p1: V2, verts: &[V2]) -> Opt
     let mut t_exit = 1.0f64;
     for i in 0..verts.len() {
         let v0 = verts[i];
-        let v1 = verts[(i + 1) % verts.len()];
-        let e = v1 - v0;
-        let n = V2::new(e.y, -e.x).normalized();
+        let n = normals[i];
         let f0 = (local_p0 - v0).dot(n);
         let denom = d.dot(n);
         if denom.abs() < 1e-12 {
@@ -106,14 +93,21 @@ pub(super) fn ray_poly_fraction(local_p0: V2, local_p1: V2, verts: &[V2]) -> Opt
 pub(super) fn ray_fixture_fraction(
     f: &Fixture,
     pos: V2,
-    angle: f64,
+    trig: Trig,
     p0: V2,
     p1: V2,
 ) -> Option<f64> {
-    let lp0 = (p0 - pos).rotated(-angle);
-    let lp1 = (p1 - pos).rotated(-angle);
+    let lp0 = trig.rot_neg(p0 - pos);
+    let lp1 = trig.rot_neg(p1 - pos);
     match f.shape.as_ref() {
         LocalShape::Circle { c, r } => ray_circle_fraction(lp0, lp1, *c, *r),
-        _ => ray_poly_fraction(lp0, lp1, &local_shape_verts(&f.shape)),
+        LocalShape::Box { poly, .. } => {
+            let v = &poly.verts;
+            let n = &poly.normals;
+            let verts = [v[3], v[0], v[1], v[2]];
+            let normals = [n[3], n[0], n[1], n[2]];
+            ray_poly_fraction(lp0, lp1, &verts, &normals)
+        }
+        LocalShape::Poly { poly, .. } => ray_poly_fraction(lp0, lp1, &poly.verts, &poly.normals),
     }
 }

@@ -9,7 +9,7 @@
 //!   cargo run --release --offline --bin bonk-bench
 
 use bonk_game::game::map::MapFile;
-use bonk_game::game::simulation::{create_new_state, step_in_place_cached, MapSim, StepCache};
+use bonk_game::game::simulation::{create_new_state, MapSim, SimInput, Simulation};
 use serde_json::json;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::{Path, PathBuf};
@@ -60,11 +60,102 @@ fn find_wdb_map() -> Result<PathBuf, String> {
 fn usage() {
     println!(
         "Usage:\n\
-         \x20 bonk-bench [--ticks N] [--map FILE.json] [--allocs]\n\
+         \x20 bonk-bench [--ticks N] [--map FILE.json] [--allocs] [--player-suite]\n\
          \n\
          Runs the game simulation on the WDB map with no players and reports ticks/second.\n\
-         With --allocs, also reports steady-state heap allocations during the timed loop."
+         With --allocs, also reports steady-state heap allocations during the timed loop.\n\
+         With --player-suite, runs the four player benchmarks (i=1..4 blue + i red\n\
+         players, random per-tick actions, round restart on any player death) and\n\
+         reports ticks/second for each (Rust simulation only, no validation)."
     );
+}
+
+/// Deterministic per-(seed,tick,player) 6-bit action mask.
+fn action_bits(seed: u32, tick: u64, player: usize) -> u8 {
+    let mut x = seed
+        ^ (tick as u32).wrapping_mul(0x9e37_79b1)
+        ^ ((player as u32) + 1).wrapping_mul(0x85eb_ca77);
+    x = (x ^ (x >> 16)).wrapping_mul(0x7feb_352d);
+    x = (x ^ (x >> 15)).wrapping_mul(0x846c_a68b);
+    x ^= x >> 16;
+    (x & 63) as u8
+}
+
+fn run_player_benchmark(
+    map: &MapFile,
+    blue: usize,
+    red: usize,
+    ticks: u64,
+    action_seed: u32,
+    report_allocs: bool,
+) {
+    let gs = json!({
+        "map": "",
+        "gt": 2,
+        "wl": 3,
+        "q": false,
+        "tl": false,
+        "tea": true,
+        "ga": "b",
+        "mo": "b",
+        "bal": []
+    });
+    let mut players = Vec::with_capacity(blue + red);
+    for p in 0..blue {
+        players.push(json!({"id": p, "team": 3}));
+    }
+    for p in 0..red {
+        players.push(json!({"id": blue + p, "team": 2}));
+    }
+    let players_value = serde_json::Value::Array(players);
+    let admin = json!({});
+    let mut initial = create_new_state(&players_value, map, 0, None, &gs, false, false);
+    // Benchmark rounds start immediately (no unfreeze countdown or finish timer).
+    initial["ftu"] = json!(-1);
+    initial["fte"] = json!(-1);
+    let mut sim = Simulation::new(&initial, map, &gs, &admin);
+    let player_count = blue + red;
+    let mut inputs: Vec<Option<SimInput>> = vec![None; player_count];
+    let mut resets: u64 = 0;
+    let mut reset_allocs: u64 = 0;
+
+    ALLOCATIONS.store(0, Ordering::Relaxed);
+    let start = Instant::now();
+    for tick in 1..=ticks {
+        for (p, slot) in inputs.iter_mut().enumerate() {
+            *slot = Some(SimInput::from_bits(action_bits(action_seed, tick, p)));
+        }
+        sim.step(&inputs, map);
+        if sim.has_new_death() {
+            let before = ALLOCATIONS.load(Ordering::Relaxed);
+            sim.restart();
+            reset_allocs += ALLOCATIONS.load(Ordering::Relaxed) - before;
+            resets += 1;
+        }
+    }
+    let elapsed = start.elapsed();
+    let allocations = ALLOCATIONS.load(Ordering::Relaxed);
+    println!(
+        "{}+{} players ({} total): {} ticks in {:.3} s -> {:.2} ticks/s (resets {})",
+        blue,
+        red,
+        player_count,
+        ticks,
+        elapsed.as_secs_f64(),
+        ticks as f64 / elapsed.as_secs_f64(),
+        resets
+    );
+    if report_allocs {
+        println!(
+            "  {} allocations over {} ticks ({:.2}/tick; resets {} = {}, engine {:.2}/tick)",
+            allocations,
+            ticks,
+            allocations as f64 / ticks as f64,
+            resets,
+            reset_allocs,
+            (allocations - reset_allocs) as f64 / ticks as f64
+        );
+    }
 }
 
 fn main() {
@@ -72,6 +163,8 @@ fn main() {
     let mut ticks: u64 = DEFAULT_TICKS;
     let mut map_path: Option<PathBuf> = None;
     let mut report_allocs = false;
+    let mut player_suite = false;
+    let mut single_players: Option<(usize, usize)> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -94,6 +187,35 @@ fn main() {
             },
             "--allocs" => {
                 report_allocs = true;
+            }
+            "--player-suite" => {
+                player_suite = true;
+            }
+            "--blue" => {
+                i += 1;
+                match args.get(i).and_then(|v| v.parse::<usize>().ok()) {
+                    Some(n) => {
+                        let red = single_players.map(|(_, r)| r).unwrap_or(1);
+                        single_players = Some((n, red));
+                    }
+                    _ => {
+                        eprintln!("invalid --blue value");
+                        std::process::exit(2);
+                    }
+                }
+            }
+            "--red" => {
+                i += 1;
+                match args.get(i).and_then(|v| v.parse::<usize>().ok()) {
+                    Some(n) => {
+                        let blue = single_players.map(|(b, _)| b).unwrap_or(1);
+                        single_players = Some((blue, n));
+                    }
+                    _ => {
+                        eprintln!("invalid --red value");
+                        std::process::exit(2);
+                    }
+                }
             }
             "--map" => {
                 i += 1;
@@ -133,6 +255,28 @@ fn main() {
             std::process::exit(1);
         }
     };
+    if player_suite {
+        println!(
+            "Running player benchmark suite ({} ticks each) on {}",
+            ticks,
+            path.display()
+        );
+        for players_per_team in 1..=4 {
+            run_player_benchmark(
+                &map,
+                players_per_team,
+                players_per_team,
+                ticks,
+                1,
+                report_allocs,
+            );
+        }
+        return;
+    }
+    if let Some((blue, red)) = single_players {
+        run_player_benchmark(&map, blue, red, ticks, 1, report_allocs);
+        return;
+    }
     println!("Benchmarking {} ticks on {}", ticks, path.display());
 
     let gs = json!({
@@ -147,35 +291,21 @@ fn main() {
         "bal": []
     });
     let no_players = json!([]);
-    let mut state = create_new_state(&no_players, &map, 0, None, &gs, false, false);
+    let state = create_new_state(&no_players, &map, 0, None, &gs, false, false);
     let admin = json!({});
-    let inputs: Vec<Option<bonk_game::game::simulation::SimInput>> = Vec::new();
 
-    let mut typed = MapSim::new(&state, &map, &gs, &admin);
-    let mut cache = StepCache::default();
+    let mut typed = MapSim::new(&state, &map, &gs, &admin).expect("typed no-player sim");
     let typed_inputs: Vec<bonk_game::game::simulation::SimInput> = Vec::new();
     // Warm up past the initial countdown so one-time lazily allocated buffers
     // (including the recycled fixture-buffer pool and solver scratch) are
     // populated before measuring steady-state per-tick allocations.
-    if let Some(sim) = &mut typed {
-        for _ in 0..128 {
-            sim.step(&typed_inputs);
-        }
-    } else {
-        for _ in 0..128 {
-            state = step_in_place_cached(&mut state, &inputs, &admin, &map, &gs, &mut cache);
-        }
+    for _ in 0..128 {
+        typed.step(&typed_inputs);
     }
     ALLOCATIONS.store(0, Ordering::Relaxed);
     let start = Instant::now();
-    if let Some(sim) = &mut typed {
-        for _ in 0..ticks {
-            sim.step(&typed_inputs);
-        }
-    } else {
-        for _ in 0..ticks {
-            state = step_in_place_cached(&mut state, &inputs, &admin, &map, &gs, &mut cache);
-        }
+    for _ in 0..ticks {
+        typed.step(&typed_inputs);
     }
     let elapsed = start.elapsed();
     let allocations = ALLOCATIONS.load(Ordering::Relaxed);

@@ -1,6 +1,181 @@
 use super::rays::*;
 use super::*;
 
+fn action_bits(seed: u32, tick: u64, player: usize) -> u8 {
+    let mut x = seed
+        ^ (tick as u32).wrapping_mul(0x9e37_79b1)
+        ^ ((player as u32) + 1).wrapping_mul(0x85eb_ca77);
+    x = (x ^ (x >> 16)).wrapping_mul(0x7feb_352d);
+    x = (x ^ (x >> 15)).wrapping_mul(0x846c_a68b);
+    x ^= x >> 16;
+    (x & 63) as u8
+}
+
+fn diff_against_generic(
+    map: &MapFile,
+    gs: &Value,
+    initial: &Value,
+    players: usize,
+    ticks: u64,
+    action_seed: u32,
+) {
+    let admin = json!({});
+    let mut generic = initial.clone();
+    let mut cache = StepCache::default();
+    let mut sim = Simulation::new(initial, map, gs, &admin);
+    assert_eq!(sim.to_value(), generic, "fresh state mismatch");
+    let mut inputs: Vec<Option<SimInput>> = vec![None; players];
+    for tick in 1..=ticks {
+        for (p, slot) in inputs.iter_mut().enumerate() {
+            *slot = Some(SimInput::from_bits(action_bits(action_seed, tick, p)));
+        }
+        generic = step_in_place_cached(&mut generic, &inputs, &admin, map, gs, &mut cache);
+        sim.step(&inputs, map);
+        let generic_dead = generic
+            .get("discDeaths")
+            .and_then(Value::as_array)
+            .map(|d| {
+                d.iter()
+                    .any(|e| e.get("f").and_then(Value::as_i64) == Some(0))
+            })
+            .unwrap_or(false);
+        let typed_dead = sim.has_new_death();
+        assert_eq!(
+            typed_dead, generic_dead,
+            "death detection diverged at tick {tick}"
+        );
+        if generic_dead {
+            generic = initial.clone();
+            sim.restart();
+        }
+        let typed = sim.to_value();
+        assert_eq!(typed, generic, "typed state diverged at tick {tick}");
+    }
+}
+
+#[test]
+fn simulation_matches_generic_round_reset() {
+    let map = test_map("", "", "", "");
+    let gs = json!({
+        "mo": "b", "tea": false, "bal": [], "gt": 1, "maps": [1, 2, 3]
+    });
+    let players = json!([{"id":0,"team":1},{"id":1,"team":1}]);
+    let mut initial = create_new_state(&players, &map, 0, None, &gs, false, false);
+    initial["ftu"] = json!(-1);
+    initial["fte"] = json!(-1);
+    initial["scores"] = json!([2, 1]);
+    initial["rc"] = json!(0);
+    // Kill player 1 immediately so the round ends and the finish timer expires.
+    initial["discs"][1]["y"] = json!(40.0);
+    let admin = json!({});
+    let mut generic = initial.clone();
+    let mut cache = StepCache::default();
+    let mut sim = Simulation::new(&initial, &map, &gs, &admin);
+    let inputs: Vec<Option<SimInput>> = vec![Some(SimInput::default()); 2];
+    for tick in 1..=100 {
+        generic = step_in_place_cached(&mut generic, &inputs, &admin, &map, &gs, &mut cache);
+        sim.step(&inputs, &map);
+        assert_eq!(
+            sim.to_value(),
+            generic,
+            "round reset diverged at tick {tick}"
+        );
+    }
+}
+
+#[test]
+fn simulation_matches_generic_admin_changes() {
+    let map = test_map("", "", "", "");
+    let gs = json!({"mo":"b","tea":false,"bal":[]});
+    let players = json!([{"id":0,"team":1},{"id":1,"team":1}]);
+    let mut initial = create_new_state(&players, &map, 0, None, &gs, false, false);
+    initial["ftu"] = json!(-1);
+    initial["fte"] = json!(-1);
+    let admin = json!({"playersLeft":[1],"playersJoined":[{"id":2,"t":1}]});
+    let mut generic = initial.clone();
+    let mut cache = StepCache::default();
+    let mut sim = Simulation::new(&initial, &map, &gs, &admin);
+    let inputs: Vec<Option<SimInput>> = vec![Some(SimInput::default()); 3];
+    for tick in 1..=5 {
+        generic = step_in_place_cached(&mut generic, &inputs, &admin, &map, &gs, &mut cache);
+        sim.step(&inputs, &map);
+        assert_eq!(
+            sim.to_value(),
+            generic,
+            "admin change diverged at tick {tick}"
+        );
+    }
+}
+
+#[test]
+fn simulation_matches_generic_wdb_2v2_bonk() {
+    let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
+    if !wdb.exists() {
+        return;
+    }
+    let map = MapFile::load(wdb).expect("WDB map");
+    let gs = json!({
+        "map": "", "gt": 2, "wl": 3, "q": false, "tl": false, "tea": true,
+        "ga": "b", "mo": "b", "bal": []
+    });
+    let players = json!([
+        {"id": 0, "team": 3}, {"id": 1, "team": 3},
+        {"id": 2, "team": 2}, {"id": 3, "team": 2}
+    ]);
+    let mut initial = create_new_state(&players, &map, 0, None, &gs, false, false);
+    initial["ftu"] = json!(-1);
+    initial["fte"] = json!(-1);
+    diff_against_generic(&map, &gs, &initial, 4, 150, 1);
+}
+
+#[test]
+fn simulation_matches_generic_wdb_grapple() {
+    let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
+    if !wdb.exists() {
+        return;
+    }
+    let map = MapFile::load(wdb).expect("WDB map");
+    let gs = json!({
+        "map": "", "gt": 2, "wl": 3, "q": false, "tl": false, "tea": true,
+        "ga": "b", "mo": "sp", "bal": []
+    });
+    let players = json!([{"id": 0, "team": 3}, {"id": 1, "team": 2}]);
+    let mut initial = create_new_state(&players, &map, 0, None, &gs, false, false);
+    initial["ftu"] = json!(-1);
+    initial["fte"] = json!(-1);
+    diff_against_generic(&map, &gs, &initial, 2, 150, 7);
+}
+
+#[test]
+fn simulation_matches_generic_test_map_arrows() {
+    let map = test_map("", "", "", "");
+    let gs = json!({"mo":"ar","tea":false,"bal":[]});
+    let players = json!([{"id":0,"team":1}]);
+    let mut initial = create_new_state(&players, &map, 0, None, &gs, false, false);
+    initial["ftu"] = json!(-1);
+    initial["fte"] = json!(-1);
+    diff_against_generic(&map, &gs, &initial, 1, 80, 3);
+}
+
+#[test]
+fn simulation_matches_generic_cap_zone() {
+    let map = test_map(
+        r#",{"sh":1,"f":123456,"fr":0.2,"re":0.3,"d":false,"np":false,"ng":false}"#,
+        r#",{"p":[-365,-250],"fx":[1],"s":{"type":"s","n":"Cap","fric":0.3,"re":0.3,"de":0.3,"ld":0,"ad":0,"fr":false,"bu":false,"f_p":true,"f_1":false,"f_2":false,"f_3":false,"f_4":false,"f_c":1}}"#,
+        r#",{"type":"ci","r":300,"c":[0,0],"sk":false}"#,
+        r#"{"ty":1,"l":0.2,"i":1}"#,
+    );
+    let gs = json!({"mo":"b","tea":true,"bal":[]});
+    let players = json!([{"id":0,"team":2},{"id":1,"team":3}]);
+    let mut initial = create_new_state(&players, &map, 0, None, &gs, false, false);
+    initial["ftu"] = json!(-1);
+    initial["discs"][0]["x"] = json!(5.0);
+    initial["discs"][0]["y"] = json!(5.0);
+    initial["discs"][1]["x"] = json!(-40.0);
+    initial["discs"][1]["y"] = json!(16.0);
+    diff_against_generic(&map, &gs, &initial, 2, 60, 5);
+}
+
 fn test_map(extra_fixture: &str, extra_body: &str, extra_shapes: &str, cap: &str) -> MapFile {
     let json = format!(
         r#"{{
@@ -58,7 +233,7 @@ fn ray_fixture_fraction_hits_rotated_box() {
     let ang = 0.0000667821542560417;
     let p0 = V2::new(38.750003159992765, 38.5877890972345);
     let p1 = V2::new(38.750003159992765, 39.7377890972345);
-    let hit = ray_fixture_fraction(&f, pos, ang, p0, p1);
+    let hit = ray_fixture_fraction(&f, pos, Trig::from_angle(ang), p0, p1);
     assert!(hit.is_some(), "ray missed slightly rotated floor");
     assert!((hit.unwrap() - 0.86617).abs() < 1e-3, "t={:?}", hit);
 
@@ -74,7 +249,7 @@ fn ray_fixture_fraction_hits_rotated_box() {
     let t = ray_fixture_fraction(
         &diamond,
         V2::default(),
-        0.0,
+        Trig::from_angle(0.0),
         V2::new(0.0, -3.0),
         V2::new(0.0, 3.0),
     );

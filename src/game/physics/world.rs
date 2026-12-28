@@ -1,6 +1,14 @@
 use super::geometry::*;
 use super::*;
 
+fn kind_tag(kind: BodyKind) -> u8 {
+    match kind {
+        BodyKind::Static => 0,
+        BodyKind::Dynamic => 1,
+        BodyKind::Kinematic => 2,
+    }
+}
+
 impl World {
     pub fn new() -> Self {
         Self {
@@ -21,6 +29,10 @@ impl World {
             position_iterations: POSITION_ITERATIONS,
             auto_joint_gameplay: true,
             fixed_pairs: None,
+            map_fixed: None,
+            map_fixed_key: 0,
+            map_fixed_key_valid: false,
+            disabled_collision: Vec::new(),
             solver_contacts: Vec::new(),
             contact_seq: 0,
             contact_records: Vec::new(),
@@ -29,21 +41,71 @@ impl World {
             step_initial: Vec::new(),
             broadphase: StepBroadphase::default(),
             scratch: Scratch::default(),
+            build_cursor: 0,
         }
     }
 
     /// Clear per-tick state while retaining allocated buffers.
     pub fn reset(&mut self) {
         for body in self.bodies.drain(..).rev() {
-            self.scratch.recycle_fixture_vec(body.fixtures);
+            if let FixtureList::Owned(v) = body.fixtures {
+                self.scratch.recycle_fixture_vec(v);
+            }
         }
         self.fixed_pairs = None;
         self.reset_step_state();
     }
 
+    /// Clear per-tick state but keep the existing `Body` slots and recycle
+    /// their owned fixture buffers for rebuilding the same bodies in place.
+    pub fn reset_reuse(&mut self) {
+        // Reverse order matches the old drain-rev order so the fixture pool
+        // hands each body slot its previous buffer back (same capacity).
+        for body in self.bodies.iter_mut().rev() {
+            let old = std::mem::replace(&mut body.fixtures, FixtureList::new());
+            if let FixtureList::Owned(v) = old {
+                self.scratch.recycle_fixture_vec(v);
+            }
+        }
+        self.fixed_pairs = None;
+        self.reset_step_state();
+    }
+
+    /// Clear per-tick state while recycling fixture buffers for the first
+    /// `bodies.len() - tail_len` slots; the trailing map body slots are kept
+    /// intact for in-place updates.
+    pub fn reset_reuse_keeping_tail(&mut self, tail_len: usize) {
+        let prefix = self.bodies.len().saturating_sub(tail_len);
+        for body in self.bodies[..prefix].iter_mut().rev() {
+            let old = std::mem::replace(&mut body.fixtures, FixtureList::new());
+            if let FixtureList::Owned(v) = old {
+                self.scratch.recycle_fixture_vec(v);
+            }
+        }
+        self.fixed_pairs = None;
+        self.reset_step_state();
+    }
+
+    /// Set the active body count after updating retained tail slots in place.
+    pub fn set_build_cursor(&mut self, cursor: usize) {
+        self.build_cursor = cursor;
+    }
+
+    /// Drop any unused body slots after building bodies in place.
+    pub fn finish_bodies(&mut self) {
+        let count = self.build_cursor;
+        while self.bodies.len() > count {
+            let body = self.bodies.pop().expect("body slot");
+            if let FixtureList::Owned(v) = body.fixtures {
+                self.scratch.recycle_fixture_vec(v);
+            }
+        }
+    }
+
     /// Clear per-tick state while keeping the persistent `bodies` (used by the
     /// fixed WDB map simulation, where bodies/fixtures never change).
     pub fn reset_step_state(&mut self) {
+        self.build_cursor = 0;
         self.distance_joints.clear();
         self.revolute_joints.clear();
         self.prismatic_joints.clear();
@@ -65,6 +127,7 @@ impl World {
         self.velocity_iterations = VELOCITY_ITERATIONS;
         self.position_iterations = POSITION_ITERATIONS;
         self.auto_joint_gameplay = true;
+        self.disabled_collision.clear();
     }
 
     /// Reference `b2Contact.Update`: copy warm-start impulses from the previous
@@ -165,16 +228,6 @@ impl World {
         }
     }
 
-    /// Return the reference contact-list order id for this fixture pair,
-    /// assigning a fresh (newest) id on first sight.
-    pub(super) fn contact_order_id(&mut self, a: usize, fa: usize, b: usize, fb: usize) -> u64 {
-        let key = Self::contact_key(a, fa, b, fb);
-        if let Some(idx) = self.contact_record_index(key) {
-            return self.contact_records[idx].order_id;
-        }
-        self.ensure_contact_record(a, fa, b, fb, (a, fa, b, fb))
-    }
-
     pub fn add_body(&mut self, body: Body) -> usize {
         let mut body = body;
         body.recompute_mass();
@@ -193,49 +246,72 @@ impl World {
     }
 
     fn add_body_inner(&mut self, mut body: Body) -> usize {
-        // Precompute the effective Box2D filter bits for each fixture.
-        for f in &mut body.fixtures {
-            let (cat, mask) = if f.cat_bits != 0 || f.mask_bits != 0 {
-                let cat = if f.cat_bits != 0 { f.cat_bits } else { 1 };
-                let mask = if f.mask_bits != 0 {
-                    f.mask_bits
-                } else {
-                    0xffff
-                };
-                (cat, mask)
-            } else if body.is_disc || body.is_arrow {
-                (1, 0xffff)
-            } else {
-                let cat = (body.group as u32) << 2;
-                let mut mask = 0xffffu32;
-                if !body.collide_players {
-                    mask &= !1;
+        Self::finish_body(&mut body);
+        self.bodies.push(body);
+        self.bodies.len() - 1
+    }
+
+    /// Finish a body after its fields have been written directly into the
+    /// `bodies` buffer (filter bits, trig, center of mass).
+    #[inline]
+    fn finish_body(body: &mut Body) {
+        // Precompute the effective Box2D filter bits for each fixture. Cached
+        // map templates arrive with bits already filled in.
+        if let FixtureList::Owned(fixtures) = &mut body.fixtures {
+            for f in fixtures.iter_mut() {
+                if f.filter_cat != 0 && f.filter_mask != 0 {
+                    continue;
                 }
-                if (body.group_mask & 1) == 0 {
-                    mask &= !4;
-                }
-                if (body.group_mask & 2) == 0 {
-                    mask &= !8;
-                }
-                if (body.group_mask & 4) == 0 {
-                    mask &= !16;
-                }
-                if (body.group_mask & 8) == 0 {
-                    mask &= !32;
-                }
-                (cat, mask)
-            };
-            f.filter_cat = cat;
-            f.filter_mask = mask;
+                let (cat, mask) = fixture_filter_bits(
+                    body.is_disc,
+                    body.is_arrow,
+                    body.group,
+                    body.group_mask,
+                    body.collide_players,
+                );
+                f.filter_cat = cat;
+                f.filter_mask = mask;
+            }
         }
         // Reference `b2Body` creation + fixture `ResetMassData`: the final
         // sweep center is `MulX(xf, localCenter)`. GameState then overwrites
         // the linear velocity via `SetLinearVelocity(state lv)` after fixture
         // creation, so the center-shift velocity adjustment does not stick.
         body.refresh_trig();
-        body.center = body.pos + body.trig.rot(body.local_center);
-        self.bodies.push(body);
-        self.bodies.len() - 1
+        body.center = body.pos + body.center_offset;
+    }
+
+    /// Append a body by initializing it in place in the `bodies` buffer,
+    /// reusing the previous tick's slot when one exists.
+    pub fn add_body_in_place(&mut self, make: impl FnOnce(&mut Body)) -> usize {
+        let idx = self.build_cursor;
+        self.build_cursor = idx + 1;
+        if idx < self.bodies.len() {
+            let old = std::mem::replace(&mut self.bodies[idx].fixtures, FixtureList::new());
+            if let FixtureList::Owned(v) = old {
+                if v.capacity() > 0 {
+                    self.scratch.recycle_fixture_vec(v);
+                }
+            }
+            let body = &mut self.bodies[idx];
+            body.reset_in_place();
+            make(body);
+            Self::finish_body(body);
+        } else {
+            self.bodies.reserve(1);
+            // SAFETY: `reserve(1)` guarantees capacity for index `idx`; the slot
+            // is written before `set_len` exposes it, and `make` cannot access
+            // `self`.
+            unsafe {
+                let ptr = self.bodies.as_mut_ptr().add(idx);
+                ptr.write(Body::default());
+                let body = &mut *ptr;
+                make(body);
+                Self::finish_body(body);
+                self.bodies.set_len(idx + 1);
+            }
+        }
+        idx
     }
 
     pub fn set_density_scale(&mut self, idx: usize, scale: f64) {
@@ -244,7 +320,7 @@ impl World {
                 let old_center = b.center;
                 b.density_scale = scale;
                 b.recompute_mass();
-                let new_center = b.pos + b.trig.rot(b.local_center);
+                let new_center = b.pos + b.center_offset;
                 b.center = new_center;
                 if b.ang_vel != 0.0 {
                     b.vel.x += b.ang_vel * -(new_center.y - old_center.y);
@@ -755,7 +831,7 @@ impl World {
             if scratch.body_flag[seed] {
                 continue;
             }
-            if self.bodies[seed].kind == BodyKind::Static || !self.bodies[seed].enabled {
+            if self.bodies[seed].kind == BodyKind::Static {
                 continue;
             }
             scratch.stack.clear();
@@ -798,11 +874,6 @@ impl World {
                     let jr = scratch.ordered_joints[ji];
                     let (ja, jb) = self.joint_bodies(jr);
                     let other = if ja == b { jb } else { Some(ja) };
-                    if let Some(other) = other {
-                        if !self.bodies[other].enabled {
-                            continue;
-                        }
-                    }
                     scratch.joint_flag[ji] = true;
                     scratch.islands[island_index].joints.push(jr);
                     if let Some(other) = other {
@@ -841,6 +912,13 @@ impl World {
             self.step_initial.push((b.pos, b.angle));
         }
         self.reset_joints();
+        self.rebuild_disabled_collision_pairs();
+        if self.fixed_pairs.is_none() {
+            self.configure_map_fixed_pairs();
+        } else {
+            self.map_fixed = None;
+            self.map_fixed_key_valid = false;
+        }
         if self.auto_joint_gameplay {
             self.apply_joint_gameplay();
         }
@@ -853,18 +931,16 @@ impl World {
         on_collide(self);
         // 2. Apply forces and damping (Box2D: b2Island.Solve force pass).
         for b in &mut self.bodies {
-            if b.kind != BodyKind::Dynamic || !b.enabled {
+            if b.kind != BodyKind::Dynamic {
                 continue;
             }
             let accel = self.gravity + b.constant_force + b.force * b.inv_mass;
             b.vel += accel * dt;
-            b.ang_vel += b.torque * b.inv_inertia * dt;
             let lin = (1.0 - dt * b.damping_lin).clamp(0.0, 1.0);
             let ang = (1.0 - dt * b.damping_ang).clamp(0.0, 1.0);
             b.vel *= lin;
             b.ang_vel *= ang;
             b.force = V2::default();
-            b.torque = 0.0;
         }
         self.refresh_contact_velocity_bias();
         // Reference world uses warm starting = false, so
@@ -903,7 +979,7 @@ impl World {
             b.sweep_end = center0;
             b.sweep_end_angle = b.angle;
             b.sweep_t0 = 0.0;
-            if b.kind == BodyKind::Static || !b.enabled {
+            if b.kind == BodyKind::Static {
                 continue;
             }
             let inv_dt = 1.0 / dt;
@@ -1029,13 +1105,10 @@ impl World {
     pub(crate) fn collides(&self, ai: usize, bi: usize) -> bool {
         let a = &self.bodies[ai];
         let b = &self.bodies[bi];
-        if !a.enabled || !b.enabled {
-            return false;
-        }
         if a.kind == BodyKind::Static && b.kind == BodyKind::Static {
             return false;
         }
-        if a.is_player || b.is_player || a.is_arrow || b.is_arrow {
+        if a.is_disc || b.is_disc || a.is_arrow || b.is_arrow {
             return true; // fixture-level `collide_players` decides below
         }
         (a.group_mask & b.group) != 0 && (b.group_mask & a.group) != 0
@@ -1048,9 +1121,6 @@ impl World {
         let a = &self.bodies[ai];
         let b = &self.bodies[bi];
         // Reference GameState contact rules (BeginContact SetEnabled(false)).
-        if a.force_zone.enabled || b.force_zone.enabled {
-            return false;
-        }
         if a.is_disc && b.is_disc {
             if self.disable_disc_collide {
                 return false;
@@ -1098,50 +1168,59 @@ impl World {
             }
             return other_f.collide_players && other_b.collide_players;
         }
-        if a.is_player && b.is_player {
+        if a.is_disc && b.is_disc {
             return true;
         }
-        if a.is_player {
+        if a.is_disc {
             return fb.collide_players && b.collide_players;
         }
-        if b.is_player {
+        if b.is_disc {
             return fa.collide_players && a.collide_players;
         }
         true
     }
 
-    fn joint_disables_collision(&self, ai: usize, bi: usize) -> bool {
+    fn rebuild_disabled_collision_pairs(&mut self) {
+        self.disabled_collision.clear();
+        let mut push_pair = |a: usize, b: usize| {
+            if a != b {
+                let pair = if a < b { (a, b) } else { (b, a) };
+                self.disabled_collision.push(pair);
+            }
+        };
         for j in &self.distance_joints {
-            if !j.collide_connected
-                && ((j.a == ai && j.b == Some(bi)) || (j.a == bi && j.b == Some(ai)))
-            {
-                return true;
+            if !j.collide_connected {
+                if let Some(b) = j.b {
+                    push_pair(j.a, b);
+                }
             }
         }
         for j in &self.revolute_joints {
-            if !j.collide_connected && ((j.a == ai && j.b == bi) || (j.a == bi && j.b == ai)) {
-                return true;
+            if !j.collide_connected {
+                push_pair(j.a, j.b);
             }
         }
         for j in &self.prismatic_joints {
-            if !j.collide_connected && ((j.a == ai && j.b == bi) || (j.a == bi && j.b == ai)) {
-                return true;
+            if !j.collide_connected {
+                push_pair(j.a, j.b);
             }
         }
         for j in &self.gear_joints {
-            if (j.body_a == ai && j.body_b == bi) || (j.body_a == bi && j.body_b == ai) {
-                return true;
-            }
+            push_pair(j.body_a, j.body_b);
         }
-        false
+    }
+
+    fn joint_disables_collision(&self, ai: usize, bi: usize) -> bool {
+        if self.disabled_collision.is_empty() {
+            return false;
+        }
+        let pair = if ai < bi { (ai, bi) } else { (bi, ai) };
+        self.disabled_collision.iter().any(|&p| p == pair)
     }
 
     pub(super) fn body_should_collide(&self, ai: usize, bi: usize) -> bool {
         let a = &self.bodies[ai];
         let b = &self.bodies[bi];
-        if !a.enabled || !b.enabled {
-            return false;
-        }
         if a.kind != BodyKind::Dynamic && b.kind != BodyKind::Dynamic {
             return false;
         }
@@ -1196,6 +1275,7 @@ impl World {
     /// body/fixture/joint layout is reused on subsequent steps (the persistent
     /// map-only simulator).
     pub fn configure_fixed_pairs(&mut self) {
+        self.rebuild_disabled_collision_pairs();
         if self.bodies.iter().any(|b| b.is_disc || b.is_arrow) {
             self.fixed_pairs = None;
             return;
@@ -1216,9 +1296,6 @@ impl World {
                 if ai == bi {
                     continue;
                 }
-                if !self.bodies[ai].enabled || !self.bodies[bi].enabled {
-                    continue;
-                }
                 if self.bodies[ai].kind != BodyKind::Dynamic
                     && self.bodies[bi].kind != BodyKind::Dynamic
                 {
@@ -1237,10 +1314,7 @@ impl World {
                 let death_pair =
                     (self.bodies[ca].is_disc && self.bodies[cb].grapple_target && fb.death)
                         || (self.bodies[cb].is_disc && self.bodies[ca].grapple_target && fa.death);
-                if !allowed && !death_pair {
-                    continue;
-                }
-                if !allowed || death_pair {
+                if death_pair {
                     self.fixed_pairs = None;
                     return;
                 }
@@ -1257,6 +1331,7 @@ impl World {
                     friction,
                     restitution,
                     death,
+                    allowed,
                 });
             }
         }
@@ -1278,6 +1353,193 @@ impl World {
             pairs,
             groups,
         });
+    }
+
+    /// Locate the contiguous block of map bodies (grapple targets) and return
+    /// `(first_body, body_count)`.
+    fn map_layout(&self) -> Option<(usize, usize)> {
+        let is_map = |b: &Body| b.grapple_target && !b.is_disc && !b.is_arrow;
+        let start = self.bodies.iter().position(|b| is_map(b))?;
+        let mut count = 0usize;
+        while start + count < self.bodies.len() && is_map(&self.bodies[start + count]) {
+            count += 1;
+        }
+        for b in &self.bodies[start + count..] {
+            if is_map(b) {
+                return None;
+            }
+        }
+        Some((start, count))
+    }
+
+    pub(crate) fn invalidate_map_fixed(&mut self) {
+        self.map_fixed_key_valid = false;
+    }
+
+    fn map_fixed_fingerprint(&self, body_start: usize, body_count: usize) -> u64 {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        let mix = |h: &mut u64, v: u64| {
+            *h ^= v;
+            *h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        };
+        mix(&mut h, body_start as u64);
+        mix(&mut h, body_count as u64);
+        for b in &self.bodies[body_start..body_start + body_count] {
+            mix(&mut h, kind_tag(b.kind) as u64);
+            mix(&mut h, b.is_disc as u64);
+            mix(&mut h, b.is_arrow as u64);
+            mix(&mut h, b.grapple_target as u64);
+            mix(&mut h, b.floor_team as u64);
+            mix(&mut h, b.collide_players as u64);
+            mix(&mut h, b.group_mask as u64);
+            mix(&mut h, b.group as u64);
+            mix(&mut h, b.fixtures.len() as u64);
+            for f in &b.fixtures {
+                mix(&mut h, f.no_physics as u64);
+                mix(&mut h, f.collide_players as u64);
+                mix(&mut h, f.death as u64);
+                mix(&mut h, f.cap_zone as u64);
+                mix(&mut h, f.cap_type as u64);
+                mix(&mut h, f.vtolwing as u64);
+                mix(&mut h, f.filter_cat as u64);
+                mix(&mut h, f.filter_mask as u64);
+                mix(&mut h, f.friction.to_bits());
+                mix(&mut h, f.restitution.to_bits());
+                mix(
+                    &mut h,
+                    matches!(f.shape.as_ref(), LocalShape::Circle { .. }) as u64,
+                );
+            }
+        }
+        for &(a, b) in &self.disabled_collision {
+            mix(&mut h, a as u64);
+            mix(&mut h, b as u64);
+        }
+        h
+    }
+
+    fn configure_map_fixed_pairs(&mut self) {
+        if self.map_fixed_key_valid && self.map_fixed.is_some() {
+            return;
+        }
+        let Some((body_start, body_count)) = self.map_layout() else {
+            self.map_fixed = None;
+            self.map_fixed_key_valid = false;
+            return;
+        };
+        let key = self.map_fixed_fingerprint(body_start, body_count);
+        let mut proxies: Vec<(usize, usize)> = Vec::new();
+        for ord in 0..body_count {
+            let bi = body_start + ord;
+            for (fi, f) in self.bodies[bi].fixtures.iter().enumerate() {
+                if !f.no_physics {
+                    proxies.push((ord, fi));
+                }
+            }
+        }
+        let mut pairs: Vec<FixedPair> = Vec::new();
+        for i in 0..proxies.len() {
+            let (oa, afi) = proxies[i];
+            let ba = body_start + oa;
+            for j in (i + 1)..proxies.len() {
+                let (ob, bfi) = proxies[j];
+                if oa == ob {
+                    continue;
+                }
+                let bb = body_start + ob;
+                if self.bodies[ba].kind != BodyKind::Dynamic
+                    && self.bodies[bb].kind != BodyKind::Dynamic
+                {
+                    continue;
+                }
+                if self.joint_disables_collision(ba, bb) {
+                    continue;
+                }
+                if !self.box2d_filter_allowed(ba, afi, bb, bfi) {
+                    continue;
+                }
+                let (ca, cfa, cb, cfb) = self.factory_orientation(ba, afi, bb, bfi);
+                let fa = &self.bodies[ca].fixtures[cfa];
+                let fb = &self.bodies[cb].fixtures[cfb];
+                let allowed = self.fixture_pair_allowed(ca, fa, cb, fb);
+                let friction = mix_friction(fa.friction, fb.friction);
+                let restitution = mix_restitution(fa.restitution, fb.restitution);
+                let death = fa.death || fb.death;
+                pairs.push(FixedPair {
+                    q: i,
+                    p: j,
+                    a: ca - body_start,
+                    fa: cfa,
+                    b: cb - body_start,
+                    fb: cfb,
+                    friction,
+                    restitution,
+                    death,
+                    allowed,
+                });
+            }
+        }
+        pairs.sort_by_key(|p| (p.q, p.p));
+        let mut groups: Vec<(usize, usize, usize)> = Vec::new();
+        let mut start = 0usize;
+        while start < pairs.len() {
+            let q = pairs[start].q;
+            let mut end = start + 1;
+            while end < pairs.len() && pairs[end].q == q {
+                end += 1;
+            }
+            groups.push((q, start, end));
+            start = end;
+        }
+        self.map_fixed = Some(FixedPairs {
+            proxy_count: proxies.len(),
+            pairs,
+            groups,
+        });
+        self.map_fixed_key = key;
+        self.map_fixed_key_valid = true;
+    }
+
+    fn process_fixed_map_pair(
+        &mut self,
+        fp: &FixedPair,
+        body_start: usize,
+        found_contacts: &mut Vec<Contact>,
+    ) {
+        let a = body_start + fp.a;
+        let b = body_start + fp.b;
+        self.touch_detect_record(a, fp.fa, b, fp.fb, (a, fp.fa, b, fp.fb));
+        if !fp.allowed {
+            return;
+        }
+        let manifold = {
+            let ba = &self.bodies[a];
+            let bb = &self.bodies[b];
+            collide_manifold(
+                &ba.fixtures[fp.fa],
+                ba.pos,
+                ba.trig,
+                &bb.fixtures[fp.fb],
+                bb.pos,
+                bb.trig,
+            )
+        };
+        let Some(mut manifold) = manifold else {
+            return;
+        };
+        self.remember_manifold(a, fp.fa, b, fp.fb, &mut manifold);
+        if let Some(contact) = self.make_contact_with(
+            a,
+            b,
+            fp.fa,
+            fp.fb,
+            &manifold,
+            fp.friction,
+            fp.restitution,
+            fp.death,
+        ) {
+            found_contacts.push(contact);
+        }
     }
 
     /// Fast contact pass for a fixed map: query the broadphase tree only for the
@@ -1338,6 +1600,9 @@ impl World {
 
     fn process_fixed_pair(&mut self, fp: &FixedPair, scratch: &mut Scratch) {
         self.touch_detect_record(fp.a, fp.fa, fp.b, fp.fb, (fp.a, fp.fa, fp.b, fp.fb));
+        if !fp.allowed {
+            return;
+        }
         let manifold = {
             let ba = &self.bodies[fp.a];
             let bb = &self.bodies[fp.b];
@@ -1377,16 +1642,91 @@ impl World {
                 r.manifold.clear();
             }
         }
-        // Reference island solver walks each body's contact list newest-first.
-        scratch.keyed.clear();
-        for contact in scratch.found_contacts.drain(..) {
-            let id = self.contact_order_id(contact.a, contact.fa, contact.b, contact.fb);
-            scratch.keyed.push((id, contact));
-        }
-        scratch.keyed.sort_by(|x, y| y.0.cmp(&x.0));
+        // Contacts are discovered in ascending `order_id` order, so reversing
+        // yields the reference newest-contact-first solver order.
         self.solver_contacts.clear();
         self.solver_contacts
-            .extend(scratch.keyed.drain(..).map(|(_, c)| c));
+            .extend(scratch.found_contacts.drain(..).rev());
+    }
+
+    fn process_detect_pair(
+        &mut self,
+        primary: (usize, usize),
+        proxies: &[(usize, usize, usize)],
+        found_contacts: &mut Vec<Contact>,
+    ) {
+        let (ba, fa) = (proxies[primary.0].0, proxies[primary.0].1);
+        let (bb, fb) = (proxies[primary.1].0, proxies[primary.1].1);
+        if ba == bb {
+            return;
+        }
+        let body_a = &self.bodies[ba];
+        let body_b = &self.bodies[bb];
+        if body_a.kind != BodyKind::Dynamic && body_b.kind != BodyKind::Dynamic {
+            return;
+        }
+        if self.contact_created_this_detect(ba, fa, bb, fb) {
+            return;
+        }
+        if self.joint_disables_collision(ba, bb) {
+            return;
+        }
+        if !self.box2d_filter_allowed(ba, fa, bb, fb) {
+            return;
+        }
+        let (ca, cfa, cb, cfb) = self.factory_orientation(ba, fa, bb, fb);
+        self.touch_detect_record(ba, fa, bb, fb, (ca, cfa, cb, cfb));
+        // WDB assumption: discs only touch the flat floor slab of their own team.
+        if (self.bodies[ca].is_disc
+            && fixture_is_floor_slab(&self.bodies[cb].fixtures[cfb])
+            && floor_blocks_disc(self.bodies[ca].team, self.bodies[cb].floor_team))
+            || (self.bodies[cb].is_disc
+                && fixture_is_floor_slab(&self.bodies[ca].fixtures[cfa])
+                && floor_blocks_disc(self.bodies[cb].team, self.bodies[ca].floor_team))
+        {
+            return;
+        }
+        let allowed = self.fixture_pair_allowed(
+            ca,
+            &self.bodies[ca].fixtures[cfa],
+            cb,
+            &self.bodies[cb].fixtures[cfb],
+        );
+        let death_pair = (self.bodies[ca].is_disc
+            && self.bodies[cb].grapple_target
+            && self.bodies[cb].fixtures[cfb].death)
+            || (self.bodies[cb].is_disc
+                && self.bodies[ca].grapple_target
+                && self.bodies[ca].fixtures[cfa].death);
+        if !allowed && !death_pair {
+            return;
+        }
+        let manifold = {
+            let ba = &self.bodies[ca];
+            let bb = &self.bodies[cb];
+            collide_manifold(
+                &ba.fixtures[cfa],
+                ba.pos,
+                ba.trig,
+                &bb.fixtures[cfb],
+                bb.pos,
+                bb.trig,
+            )
+        };
+        let Some(mut manifold) = manifold else {
+            return;
+        };
+        if death_pair {
+            let disc_body = if self.bodies[ca].is_disc { ca } else { cb };
+            self.raw_death_contacts.push(disc_body);
+        }
+        if !allowed {
+            return;
+        }
+        self.remember_manifold(ca, cfa, cb, cfb, &mut manifold);
+        if let Some(contact) = self.make_contact(ca, cb, cfa, cfb, &manifold) {
+            found_contacts.push(contact);
+        }
     }
 
     fn detect_contacts(&mut self) {
@@ -1406,15 +1746,133 @@ impl World {
             self.scratch = scratch;
             return;
         }
+        if let Some(fixed) = self.map_fixed.take() {
+            let mut handled = false;
+            if let Some((body_start, body_count)) = self.map_layout() {
+                let mut map_proxy_start = 0usize;
+                while map_proxy_start < broadphase.proxies.len()
+                    && broadphase.proxies[map_proxy_start].0 < body_start
+                {
+                    map_proxy_start += 1;
+                }
+                let has_arrows = self.bodies.iter().any(|b| b.is_arrow);
+                let map_proxy_end = map_proxy_start + fixed.proxy_count;
+                let mut layout_ok = !has_arrows && map_proxy_end == broadphase.proxies.len();
+                if layout_ok {
+                    let mut pi = map_proxy_start;
+                    'validate: for ord in 0..body_count {
+                        let bi = body_start + ord;
+                        for (fi, f) in self.bodies[bi].fixtures.iter().enumerate() {
+                            if f.no_physics {
+                                continue;
+                            }
+                            if pi >= broadphase.proxies.len()
+                                || broadphase.proxies[pi].0 != bi
+                                || broadphase.proxies[pi].1 != fi
+                            {
+                                layout_ok = false;
+                                break 'validate;
+                            }
+                            pi += 1;
+                        }
+                    }
+                    if pi != map_proxy_end {
+                        layout_ok = false;
+                    }
+                }
+                if layout_ok {
+                    handled = true;
+                    // Non-map proxies (discs) are queried normally, in order.
+                    for qb in 0..map_proxy_start {
+                        let leaf = broadphase.proxies[qb].2;
+                        let fat = broadphase.tree.nodes[leaf].aabb;
+                        scratch.pair_buffer.clear();
+                        {
+                            let pair_buffer = &mut scratch.pair_buffer;
+                            broadphase.tree.query(&fat, |found_pi| {
+                                if found_pi != qb {
+                                    pair_buffer.push((qb, found_pi));
+                                }
+                            });
+                        }
+                        let count = scratch.pair_buffer.len();
+                        for idx in 0..count {
+                            let pair = scratch.pair_buffer[idx];
+                            self.process_detect_pair(
+                                pair,
+                                &broadphase.proxies,
+                                &mut scratch.found_contacts,
+                            );
+                        }
+                    }
+                    // Map proxies use the cached candidate groups.
+                    for &(q_local, start, end) in &fixed.groups {
+                        let q_proxy = map_proxy_start + q_local;
+                        let q_leaf = broadphase.proxies[q_proxy].2;
+                        let fat = broadphase.tree.nodes[q_leaf].aabb;
+                        let group = &fixed.pairs[start..end];
+                        let mut overlap_count = 0usize;
+                        let mut single = 0usize;
+                        for (idx, fp) in group.iter().enumerate() {
+                            let partner_leaf = broadphase.proxies[map_proxy_start + fp.p].2;
+                            if broadphase.tree.nodes[partner_leaf].aabb.overlap(&fat) {
+                                overlap_count += 1;
+                                single = idx;
+                                if overlap_count > 1 {
+                                    break;
+                                }
+                            }
+                        }
+                        if overlap_count == 0 {
+                            continue;
+                        }
+                        if overlap_count == 1 {
+                            self.process_fixed_map_pair(
+                                &group[single],
+                                body_start,
+                                &mut scratch.found_contacts,
+                            );
+                            continue;
+                        }
+                        scratch.pair_buffer.clear();
+                        {
+                            let pair_buffer = &mut scratch.pair_buffer;
+                            broadphase.tree.query(&fat, |found_pi| {
+                                if found_pi > q_proxy {
+                                    let local = found_pi - map_proxy_start;
+                                    if group.iter().any(|fp| fp.p == local) {
+                                        pair_buffer.push((q_proxy, found_pi));
+                                    }
+                                }
+                            });
+                        }
+                        let count = scratch.pair_buffer.len();
+                        for idx in 0..count {
+                            let found = scratch.pair_buffer[idx].1;
+                            let local = found - map_proxy_start;
+                            if let Some(fp) = group.iter().find(|fp| fp.p == local) {
+                                self.process_fixed_map_pair(
+                                    fp,
+                                    body_start,
+                                    &mut scratch.found_contacts,
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+            self.map_fixed = Some(fixed);
+            if handled {
+                self.finish_detect(&mut scratch);
+                self.broadphase = broadphase;
+                self.scratch = scratch;
+                return;
+            }
+        }
         // `b2DynamicTreeBroadPhase.UpdatePairs`: query every buffered proxy in
         // move-buffer order; each query appends (query, found) pairs in tree
-        // traversal order. Reference sorts proxyA/proxyB with `<`/`>=` on node
-        // objects, which always yields pairA = queryProxy, pairB = found.
+        // traversal order.
         scratch.pair_buffer.clear();
-        let pair_capacity = broadphase.proxies.len() * 4;
-        if scratch.pair_buffer.capacity() < pair_capacity {
-            scratch.pair_buffer.reserve(pair_capacity);
-        }
         for qb in 0..broadphase.proxies.len() {
             let leaf = broadphase.proxies[qb].2;
             let fat = broadphase.tree.nodes[leaf].aabb;
@@ -1425,86 +1883,10 @@ impl World {
                 }
             });
         }
-        let proxies = &broadphase.proxies;
-        let mut idx = 0usize;
-        while idx < scratch.pair_buffer.len() {
+        let count = scratch.pair_buffer.len();
+        for idx in 0..count {
             let primary = scratch.pair_buffer[idx];
-            idx += 1;
-            while idx < scratch.pair_buffer.len() && scratch.pair_buffer[idx] == primary {
-                idx += 1;
-            }
-            let (ba, fa) = (proxies[primary.0].0, proxies[primary.0].1);
-            let (bb, fb) = (proxies[primary.1].0, proxies[primary.1].1);
-            if ba == bb {
-                continue;
-            }
-            let body_a = &self.bodies[ba];
-            let body_b = &self.bodies[bb];
-            if !body_a.enabled || !body_b.enabled {
-                continue;
-            }
-            if body_a.kind != BodyKind::Dynamic && body_b.kind != BodyKind::Dynamic {
-                continue;
-            }
-            if self.contact_created_this_detect(ba, fa, bb, fb) {
-                continue;
-            }
-            if self.joint_disables_collision(ba, bb) {
-                continue;
-            }
-            if !self.box2d_filter_allowed(ba, fa, bb, fb) {
-                continue;
-            }
-            let (ca, cfa, cb, cfb) = self.factory_orientation(ba, fa, bb, fb);
-            // Remember the contact factory orientation for the TOI pass (which
-            // reuses the contact established by the broadphase) and occupy a
-            // contact-list slot (newest first).
-            self.touch_detect_record(ba, fa, bb, fb, (ca, cfa, cb, cfb));
-            // Game `BeginContact` rules disable some contacts; disabled
-            // contacts are skipped by the island solver. Death checks still
-            // fire because the reference listener checks them before
-            // `SetEnabled(false)`.
-            let allowed = self.fixture_pair_allowed(
-                ca,
-                &self.bodies[ca].fixtures[cfa],
-                cb,
-                &self.bodies[cb].fixtures[cfb],
-            );
-            let death_pair = (self.bodies[ca].is_disc
-                && self.bodies[cb].grapple_target
-                && self.bodies[cb].fixtures[cfb].death)
-                || (self.bodies[cb].is_disc
-                    && self.bodies[ca].grapple_target
-                    && self.bodies[ca].fixtures[cfa].death);
-            if !allowed && !death_pair {
-                continue;
-            }
-            let manifold = {
-                let ba = &self.bodies[ca];
-                let bb = &self.bodies[cb];
-                collide_manifold(
-                    &ba.fixtures[cfa],
-                    ba.pos,
-                    ba.trig,
-                    &bb.fixtures[cfb],
-                    bb.pos,
-                    bb.trig,
-                )
-            };
-            let Some(mut manifold) = manifold else {
-                continue;
-            };
-            if death_pair {
-                let disc_body = if self.bodies[ca].is_disc { ca } else { cb };
-                self.raw_death_contacts.push(disc_body);
-            }
-            if !allowed {
-                continue;
-            }
-            self.remember_manifold(ca, cfa, cb, cfb, &mut manifold);
-            if let Some(contact) = self.make_contact(ca, cb, cfa, cfb, &manifold) {
-                scratch.found_contacts.push(contact);
-            }
+            self.process_detect_pair(primary, &broadphase.proxies, &mut scratch.found_contacts);
         }
         self.finish_detect(&mut scratch);
         self.broadphase = broadphase;
@@ -2501,27 +2883,12 @@ impl World {
             // every contact descriptor. The scan order matters: each
             // uncached `ComputeTOI` may call `sweep.Advance(t0)` on one body,
             // which mutates that body's sweep start for later contacts.
-            scratch.contact_list.clear();
-            scratch.contact_list.extend(
-                self.contact_records
-                    .iter()
-                    .enumerate()
-                    .map(|(idx, r)| (r.key, r.orient, idx)),
-            );
-            scratch.contact_list.sort_by(|a, b| {
-                let ia = self.contact_records[a.2].order_id;
-                let ib = self.contact_records[b.2].order_id;
-                ib.cmp(&ia)
-            });
-
             let mut min_toi = 1.0f64;
             let mut best: Option<(usize, usize, usize, usize, usize)> = None;
-            for &(_key, (oa, ofa, ob, ofb), ridx) in &scratch.contact_list {
+            for ridx in (0..self.contact_records.len()).rev() {
+                let (oa, ofa, ob, ofb) = self.contact_records[ridx].orient;
                 let ba = &self.bodies[oa];
                 let bb = &self.bodies[ob];
-                if !ba.enabled || !bb.enabled {
-                    continue;
-                }
                 let a_dyn = ba.kind == BodyKind::Dynamic;
                 let b_dyn = bb.kind == BodyKind::Dynamic;
                 // Reference: skip when neither body is an awake dynamic body.
@@ -2624,16 +2991,11 @@ impl World {
             // earlier TOI loops, plus the freshly updated min contact.
             self.contact_records[ridx].live = Some(min_contact);
             scratch.live.clear();
-            for (idx, r) in self.contact_records.iter().enumerate() {
-                if r.live.is_some() {
+            for idx in (0..self.contact_records.len()).rev() {
+                if self.contact_records[idx].live.is_some() {
                     scratch.live.push(idx);
                 }
             }
-            scratch.live.sort_by(|&a, &b| {
-                self.contact_records[b]
-                    .order_id
-                    .cmp(&self.contact_records[a].order_id)
-            });
 
             Scratch::reset_adj(&mut scratch.contact_adj_toi, n);
             for (idx, &ridx) in scratch.live.iter().enumerate() {
@@ -2708,11 +3070,6 @@ impl World {
                     let jr = scratch.ordered_joints[ji];
                     let (ja, jb) = self.joint_bodies(jr);
                     let other = if ja == k { jb } else { Some(ja) };
-                    if let Some(other) = other {
-                        if !self.bodies[other].enabled {
-                            continue;
-                        }
-                    }
                     scratch.joint_used[ji] = true;
                     scratch.island_joints.push(jr);
                     if let Some(other) = other {
@@ -2884,9 +3241,9 @@ impl World {
         from: V2,
         max_dist: f64,
     ) -> Option<(V2, usize, usize, f64)> {
-        let mut cands: Vec<(f64, V2, usize, usize, bool)> = Vec::new();
+        let mut cands: Vec<(f64, V2, usize, usize)> = Vec::new();
         for (bi, b) in self.bodies.iter().enumerate() {
-            if !b.enabled || !b.grapple_target || b.force_zone.enabled {
+            if !b.grapple_target {
                 continue;
             }
             for (fi, f) in b.fixtures.iter().enumerate() {
@@ -2902,7 +3259,7 @@ impl World {
                         // Reference skips a zero-length direction (NaN surface point).
                         if d > 0.0 && surf < max_dist {
                             let wp = from + dvec * (surf / d);
-                            cands.push((surf, wp, bi, fi, f.inner_grapple));
+                            cands.push((surf, wp, bi, fi));
                         }
                     }
                     _ => {
@@ -2914,7 +3271,7 @@ impl World {
                             let q = closest_on_segment(from, pts[i], pts[(i + 1) % pts.len()]);
                             let d = (q - from).len();
                             if d < max_dist {
-                                cands.push((d, q, bi, fi, f.inner_grapple));
+                                cands.push((d, q, bi, fi));
                             }
                         }
                     }
@@ -2922,10 +3279,10 @@ impl World {
             }
         }
         cands.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-        for (_d, wp, bi, fi, inner) in cands {
+        for (_d, wp, bi, fi) in cands {
             let b = &self.bodies[bi];
             let f = &b.fixtures[fi];
-            if inner || !fixture_test_point(f, b.pos, b.angle, from) {
+            if !fixture_test_point(f, b.pos, b.angle, from) {
                 return Some((wp, bi, fi, (wp - from).len()));
             }
         }

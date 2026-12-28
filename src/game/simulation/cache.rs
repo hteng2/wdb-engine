@@ -12,32 +12,21 @@
 
 use super::init::{truthy, vb, vf, vi};
 use super::*;
-use crate::game::map::ForceZone;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 pub(super) struct ShapeEntry {
-    /// Base (unshrunk) shape; shrinking maps recompute this per tick.
     pub shape: Arc<LocalShape>,
-    pub sk: bool,
-}
-
-pub(super) struct ShrinkShape {
-    pub index: usize,
-    pub is_circle: bool,
-    pub base: f64,
 }
 
 pub(super) struct CachedFixture {
     pub map_fixture_index: usize,
     pub shape_index: usize,
-    pub color: u32,
     pub density: f64,
     pub friction: f64,
     pub restitution: f64,
     pub death: bool,
     pub no_grapple: bool,
-    pub inner_grapple: bool,
 }
 
 pub(super) struct CachedConstForce {
@@ -58,7 +47,6 @@ pub(super) enum BodyKey {
 
 pub(super) struct CachedBody {
     pub kind: BodyKind,
-    pub name: std::sync::Arc<str>,
     pub fixed_rotation: bool,
     pub collide_players: bool,
     pub group_mask: u8,
@@ -66,13 +54,12 @@ pub(super) struct CachedBody {
     pub damping_lin: f64,
     pub damping_ang: f64,
     pub bullet: bool,
-    pub force_zone: ForceZone,
-    pub has_force_zone: bool,
+    pub floor_team: u32,
     pub constant_force: Option<CachedConstForce>,
     pub fixtures: Vec<CachedFixture>,
-    /// Prebuilt fixture templates (base/unshrunk shapes, uncapped); per-tick
-    /// rebuilds clone these instead of reconstructing every field.
-    pub template_fixtures: Vec<Fixture>,
+    /// Prebuilt fixture templates (base/unshrunk shapes, uncapped); shared
+    /// between ticks by unaffected map bodies.
+    pub template_fixtures: std::sync::Arc<[Fixture]>,
 
     /// Static body transform (constant for a map).
     pub static_position: V2,
@@ -83,7 +70,6 @@ pub(super) struct CachedBody {
     pub inertia: f64,
     pub inv_inertia: f64,
     pub local_center: V2,
-    pub has_shrink_shape: bool,
     /// Order of the body object's keys in the serialized state.
     pub key_order: Vec<BodyKey>,
     pub has_unknown_body_keys: bool,
@@ -155,12 +141,19 @@ pub(super) enum CachedJoint {
 pub struct StepCache {
     map_ptr: usize,
     initialized: bool,
+    pub(super) fixtures_count: usize,
     pub(super) shapes: Vec<Option<ShapeEntry>>,
-    pub(super) shrink_shapes: Vec<ShrinkShape>,
     pub(super) bodies: Vec<Option<CachedBody>>,
     pub(super) joints: Vec<Option<CachedJoint>>,
     pub(super) fixture_owner: HashMap<usize, (usize, usize)>,
+    pub(super) goal_cap_marks: Vec<(usize, (i32, i32))>,
+    pub(super) goal_cap_pairs: Vec<(i32, usize, usize, usize)>,
+    pub(super) disc_shapes: Vec<(u64, Arc<LocalShape>)>,
     pub(super) world: World,
+    /// Whether the persistent world's map body tail matches the cached map and
+    /// the cap marks it was built with.
+    pub(super) map_bodies_built: bool,
+    pub(super) map_cap_marks: Vec<(usize, (i32, i32))>,
     pub(super) scratch: super::step::StepScratch,
 }
 
@@ -177,6 +170,19 @@ pub(super) fn pair(value: Option<&Value>, default: V2) -> V2 {
 }
 
 impl StepCache {
+    pub(super) fn disc_circle_shape(&mut self, radius: f64) -> Arc<LocalShape> {
+        let key = radius.to_bits();
+        if let Some((_, shape)) = self.disc_shapes.iter().find(|(k, _)| *k == key) {
+            return shape.clone();
+        }
+        let shape = Arc::new(LocalShape::Circle {
+            c: V2::default(),
+            r: radius,
+        });
+        self.disc_shapes.push((key, shape.clone()));
+        shape
+    }
+
     /// Rebuild the compiled map if it was never built or the map changed.
     pub(super) fn ensure(
         &mut self,
@@ -208,27 +214,25 @@ impl StepCache {
         let bodies_in: &[Value] = bodies_val.as_array().map(Vec::as_slice).unwrap_or(&[]);
         let joints_in: &[Value] = joints_val.as_array().map(Vec::as_slice).unwrap_or(&[]);
 
+        self.fixtures_count = fixtures_in.len();
+        self.world.invalidate_map_fixed();
+        self.world.reset();
+        self.map_bodies_built = false;
+        self.map_cap_marks.clear();
+        self.goal_cap_marks.clear();
+        self.goal_cap_pairs.clear();
         self.shapes.clear();
         self.shapes.reserve(shapes_in.len());
-        self.shrink_shapes.clear();
-        for (shape_index, shape_json) in shapes_in.iter().enumerate() {
+        for shape_json in shapes_in.iter() {
             if !shape_json.is_object() {
                 self.shapes.push(None);
                 continue;
             }
             let type_name = shape_json.get("type").and_then(Value::as_str).unwrap_or("");
             let center = pair(shape_json.get("c"), V2::default());
-            let sk = vb(shape_json, "sk");
             let shape = match type_name {
                 "bx" => {
                     let width = vf(shape_json, "w");
-                    if sk {
-                        self.shrink_shapes.push(ShrinkShape {
-                            index: shape_index,
-                            is_circle: false,
-                            base: width,
-                        });
-                    }
                     Some(LocalShape::new_box(
                         center,
                         V2::new(width / 2.0, vf(shape_json, "h") / 2.0),
@@ -237,13 +241,6 @@ impl StepCache {
                 }
                 "ci" => {
                     let radius = vf(shape_json, "r");
-                    if sk {
-                        self.shrink_shapes.push(ShrinkShape {
-                            index: shape_index,
-                            is_circle: true,
-                            base: radius,
-                        });
-                    }
                     Some(LocalShape::Circle {
                         c: center,
                         r: radius,
@@ -279,7 +276,6 @@ impl StepCache {
             };
             self.shapes.push(shape.map(|shape| ShapeEntry {
                 shape: Arc::new(shape),
-                sk,
             }));
         }
 
@@ -371,20 +367,6 @@ impl StepCache {
                 1..=4 => 1u8 << (collide_group - 1),
                 _ => 0b0001,
             };
-            let force_zone_json = map_body.get("fz");
-            let force_zone = match force_zone_json {
-                Some(force_zone_json) => ForceZone {
-                    enabled: vb(force_zone_json, "on"),
-                    force_x: vf(force_zone_json, "x"),
-                    force_y: vf(force_zone_json, "y"),
-                    affects_discs: vb(force_zone_json, "d"),
-                    affects_platforms: vb(force_zone_json, "p"),
-                    affects_arrows: vb(force_zone_json, "a"),
-                    force_type: vi(force_zone_json, "t") as i16,
-                    radial_force: vf(force_zone_json, "cf"),
-                },
-                None => ForceZone::default(),
-            };
             let constant_force = map_body.get("cf").map(|cf| CachedConstForce {
                 x: vf(cf, "x"),
                 y: vf(cf, "y"),
@@ -434,24 +416,15 @@ impl StepCache {
                 fixtures.push(CachedFixture {
                     map_fixture_index,
                     shape_index,
-                    color: fixture_json
-                        .get("f")
-                        .and_then(Value::as_u64)
-                        .unwrap_or(0x4f7cac) as u32,
                     density,
                     friction,
                     restitution,
                     death: vb(fixture_json, "d"),
                     no_grapple: vb(fixture_json, "ng"),
-                    inner_grapple: vb(fixture_json, "ig"),
                 });
                 let static_aabb = if kind == BodyKind::Static {
                     let entry = self.shapes[shape_index].as_ref().unwrap();
-                    if entry.sk {
-                        None
-                    } else {
-                        Some(entry.shape.aabb(static_position, static_angle))
-                    }
+                    Some(entry.shape.aabb(static_position, static_angle))
                 } else {
                     None
                 };
@@ -459,14 +432,10 @@ impl StepCache {
                     .insert(map_fixture_index, (bi, fixture_index));
                 static_aabbs.push(static_aabb);
             }
-            let has_shrink_shape = fixtures.iter().any(|fixture| {
-                self.shapes
-                    .get(fixture.shape_index)
-                    .and_then(Option::as_ref)
-                    .map(|entry| entry.sk)
-                    .unwrap_or(false)
-            });
-            let template_fixtures: Vec<Fixture> = fixtures
+
+            let (filter_cat, filter_mask) =
+                fixture_filter_bits(false, false, group, group_mask, collide_players);
+            let template_fixtures_vec: Vec<Fixture> = fixtures
                 .iter()
                 .enumerate()
                 .map(|(fixture_index, cached_fixture)| {
@@ -477,7 +446,6 @@ impl StepCache {
                         .clone();
                     Fixture {
                         shape,
-                        color: cached_fixture.color,
                         density: cached_fixture.density,
                         friction: cached_fixture.friction,
                         restitution: cached_fixture.restitution,
@@ -486,19 +454,16 @@ impl StepCache {
                         no_grapple: cached_fixture.no_grapple,
                         collide_players,
                         density_scaled: false,
-                        inner_grapple: cached_fixture.inner_grapple,
                         cap_zone: false,
                         cap_type: -1,
-                        cap_id: -1,
                         vtolwing: false,
-                        cat_bits: 0,
-                        mask_bits: 0,
-                        filter_cat: 0,
-                        filter_mask: 0,
+                        filter_cat,
+                        filter_mask,
                         static_aabb: static_aabbs[fixture_index],
                     }
                 })
                 .collect();
+            let template_fixtures: std::sync::Arc<[Fixture]> = template_fixtures_vec.into();
             let mut mass = 0.0;
             let mut inv_mass = 0.0;
             let mut inertia = 0.0;
@@ -540,9 +505,9 @@ impl StepCache {
                 mass = total_mass;
                 local_center = center;
             }
+            let body_name = props.get("n").and_then(Value::as_str).unwrap_or("");
             self.bodies.push(Some(CachedBody {
                 kind,
-                name: Arc::from(props.get("n").and_then(Value::as_str).unwrap_or("")),
                 fixed_rotation,
                 collide_players,
                 group_mask,
@@ -550,8 +515,7 @@ impl StepCache {
                 damping_lin: vf(props, "ld"),
                 damping_ang: vf(props, "ad"),
                 bullet: vb(props, "bu"),
-                force_zone,
-                has_force_zone: force_zone_json.is_some(),
+                floor_team: floor_team_for_name(body_name),
                 constant_force,
                 fixtures,
                 template_fixtures,
@@ -562,7 +526,6 @@ impl StepCache {
                 inertia,
                 inv_inertia,
                 local_center,
-                has_shrink_shape,
                 key_order,
                 has_unknown_body_keys,
             }));
@@ -645,45 +608,21 @@ impl StepCache {
         }
     }
 
-    /// Read the current shrinking-shape overrides from `physics.ss`.
-    pub(super) fn shrink_values(&self, ss_val: &Value) -> HashMap<usize, f64> {
-        let mut shrink_values = HashMap::new();
-        if self.shrink_shapes.is_empty() {
-            return shrink_values;
+    /// Ensure the cache is ready for `map` (falling back to the map's
+    /// normalized physics when no state values were supplied first).
+    pub(super) fn ensure_map(&mut self, map: &MapFile) {
+        let map_ptr = map as *const MapFile as usize;
+        if self.initialized && self.map_ptr == map_ptr {
+            return;
         }
-        let shrink_states_in: &[Value] = ss_val.as_array().map(Vec::as_slice).unwrap_or(&[]);
-        for shrink_entry in shrink_states_in {
-            if let Some(arr) = shrink_entry.as_array() {
-                if arr.len() >= 2 {
-                    if let Some(shape_index) = arr[0].as_f64() {
-                        if let Some(shrink_value) = arr[1].as_f64() {
-                            shrink_values.insert(shape_index as usize, shrink_value);
-                        }
-                    }
-                }
-            }
-        }
-        shrink_values
-    }
-
-    /// Effective shape for a fixture this tick (applies `ss` shrinking).
-    pub(super) fn shape_for(
-        &self,
-        shape_index: usize,
-        shrink_values: &HashMap<usize, f64>,
-    ) -> Option<Arc<LocalShape>> {
-        let entry = self.shapes.get(shape_index)?.as_ref()?;
-        if entry.sk {
-            if let Some(&value) = shrink_values.get(&shape_index) {
-                return Some(Arc::new(match entry.shape.as_ref() {
-                    LocalShape::Box { c, half, a, .. } => {
-                        LocalShape::new_box(*c, V2::new(value / 2.0, half.y), *a)
-                    }
-                    LocalShape::Circle { c, .. } => LocalShape::Circle { c: *c, r: value },
-                    other => other.clone(),
-                }));
-            }
-        }
-        Some(entry.shape.clone())
+        let (physics, _) = super::map_json::normalized_physics(map);
+        let null = Value::Null;
+        self.ensure(
+            map,
+            physics.get("shapes").unwrap_or(&null),
+            physics.get("fixtures").unwrap_or(&null),
+            physics.get("bodies").unwrap_or(&null),
+            physics.get("joints").unwrap_or(&null),
+        );
     }
 }

@@ -1,0 +1,122 @@
+//! Persistent typed simulation driver and round-reset construction.
+
+use super::cache::StepCache;
+use super::init::set;
+use super::state::*;
+use super::step_core::step_typed;
+use super::*;
+
+/// Ensure `cache` is built from the physics payload of a serialized state
+/// (mirrors the reference's per-tick `cache.ensure(...)`).
+pub(super) fn ensure_cache_from_value(cache: &mut StepCache, map: &MapFile, state: &Value) {
+    let null = Value::Null;
+    let physics = state.get("physics").unwrap_or(&null);
+    cache.ensure(
+        map,
+        physics.get("shapes").unwrap_or(&null),
+        physics.get("fixtures").unwrap_or(&null),
+        physics.get("bodies").unwrap_or(&null),
+        physics.get("joints").unwrap_or(&null),
+    );
+}
+
+pub(super) fn build_reset_state(reset: &RoundReset, map: &MapFile, gs: &Value) -> Value {
+    let players_value = players_to_value(&reset.players);
+    let mut new_state = create_new_state(
+        &players_value,
+        map,
+        reset.seed,
+        reset.safe_ids.as_deref(),
+        gs,
+        false,
+        false,
+    );
+    set(&mut new_state, "dontInterpolate", Value::from(true));
+    set(&mut new_state, "scores", scores_to_value(&reset.scores));
+    set(&mut new_state, "lscr", Value::from(reset.lscr));
+    let rc_value = reset.rc_new.map(Num::to_json).unwrap_or(Value::Null);
+    set(&mut new_state, "rc", rc_value);
+    new_state
+}
+
+/// Persistent typed simulation. The JSON template is only used when
+/// serializing (`to_value`) or resetting a round.
+enum Fresh {
+    NotFresh,
+    Initial,
+    Value(Value),
+}
+
+pub struct Simulation {
+    state: SimState,
+    cache: StepCache,
+    template: Value,
+    settings: SimSettings,
+    admin: AdminState,
+    game_settings: Value,
+    initial_state: SimState,
+    fresh: Fresh,
+}
+
+impl Simulation {
+    pub fn new(initial: &Value, map: &MapFile, gs: &Value, admin: &Value) -> Self {
+        let mut cache = StepCache::default();
+        ensure_cache_from_value(&mut cache, map, initial);
+        let state = SimState::from_value(initial);
+        let settings = SimSettings::from_value(gs);
+        let admin = AdminState::from_value(admin);
+        Self {
+            state: state.clone(),
+            cache,
+            template: initial.clone(),
+            settings,
+            admin,
+            game_settings: gs.clone(),
+            initial_state: state,
+            fresh: Fresh::Initial,
+        }
+    }
+
+    /// Advance one tick using the settings/admin captured at construction.
+    pub fn step(&mut self, inputs: &[Option<SimInput>], map: &MapFile) {
+        match step_typed(
+            &mut self.state,
+            inputs,
+            &self.admin,
+            &self.settings,
+            map,
+            &mut self.cache,
+        ) {
+            StepOutcome::Done => {
+                self.fresh = Fresh::NotFresh;
+            }
+            StepOutcome::Reset(reset) => {
+                let new_state = build_reset_state(&reset, map, &self.game_settings);
+                self.state = SimState::from_value(&new_state);
+                self.fresh = Fresh::Value(new_state);
+            }
+        }
+    }
+
+    pub fn to_value(&self) -> Value {
+        match &self.fresh {
+            Fresh::Initial => self.template.clone(),
+            Fresh::Value(v) => v.clone(),
+            Fresh::NotFresh => self.state.to_value(&self.template, &self.cache),
+        }
+    }
+
+    pub fn has_new_death(&self) -> bool {
+        self.state.disc_deaths.iter().any(|d| d.f == 0)
+    }
+
+    pub fn state(&self) -> &SimState {
+        &self.state
+    }
+
+    /// Restart to the initial state supplied to `new` (benchmark round reset).
+    pub fn restart(&mut self) {
+        self.state.reset_from(&self.initial_state);
+        self.fresh = Fresh::Initial;
+    }
+}

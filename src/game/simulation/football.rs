@@ -71,7 +71,6 @@ pub fn is_football_gs(gs: &Value) -> bool {
 fn football_fixture(shape: LocalShape, rest: f64, cat: u32, mask: u32) -> Fixture {
     Fixture {
         shape: std::sync::Arc::new(shape),
-        color: 0xffffff,
         density: 0.0,
         friction: 0.0,
         restitution: rest,
@@ -80,15 +79,11 @@ fn football_fixture(shape: LocalShape, rest: f64, cat: u32, mask: u32) -> Fixtur
         no_grapple: false,
         collide_players: true,
         density_scaled: false,
-        inner_grapple: false,
         cap_zone: false,
         cap_type: -1,
-        cap_id: -1,
         vtolwing: false,
-        cat_bits: cat,
-        mask_bits: mask,
-        filter_cat: 0,
-        filter_mask: 0,
+        filter_cat: cat,
+        filter_mask: mask,
         ..Fixture::default()
     }
 }
@@ -183,7 +178,6 @@ pub fn football_step(state: &Value, inputs: &[Option<SimInput>], admin: &Value) 
     ];
     let mut arena = Body {
         kind: BodyKind::Static,
-        name: "Pitch".into(),
         pos: arena_pos,
         ..Body::default()
     };
@@ -205,7 +199,6 @@ pub fn football_step(state: &Value, inputs: &[Option<SimInput>], admin: &Value) 
     let ball_r = 0.7f64;
     let mut ball = Body {
         kind: BodyKind::Dynamic,
-        name: "Ball".into(),
         pos: ball_pos,
         vel: ball_vel,
         fixed_rotation: true,
@@ -223,10 +216,8 @@ pub fn football_step(state: &Value, inputs: &[Option<SimInput>], admin: &Value) 
         density: 0.6 / (std::f64::consts::PI * 0.49),
         friction: 0.0,
         restitution: 0.4,
-        cat_bits: 4,
-        mask_bits: 0xffff,
-        filter_cat: 0,
-        filter_mask: 0,
+        filter_cat: 4,
+        filter_mask: 0xffff,
         ..Fixture::default()
     });
     let ball_body = world.add_body(ball);
@@ -242,7 +233,6 @@ pub fn football_step(state: &Value, inputs: &[Option<SimInput>], admin: &Value) 
         }
         let mut body = Body {
             kind: BodyKind::Dynamic,
-            name: std::sync::Arc::from("Disc"),
             pos: V2::new(vf(d, "x"), vf(d, "y")),
             vel: V2::new(vf(d, "xv"), vf(d, "yv")),
             fixed_rotation: true,
@@ -260,10 +250,8 @@ pub fn football_step(state: &Value, inputs: &[Option<SimInput>], admin: &Value) 
             density: 1.05 / std::f64::consts::PI,
             friction: 0.0,
             restitution: 0.4,
-            cat_bits: 2,
-            mask_bits: 0xffff,
-            filter_cat: 0,
-            filter_mask: 0,
+            filter_cat: 2,
+            filter_mask: 0xffff,
             ..Fixture::default()
         });
         disc_bodies[i] = Some(world.add_body(body));

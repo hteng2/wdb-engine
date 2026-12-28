@@ -2,33 +2,17 @@
 name = "bonk-game"
 version = "0.1.0"
 edition = "2021"
-description = "Native (Rust) bonk client: physics, maps, rules, renderer, bonk2.io API and online play"
-default-run = "bonk-game"
+description = "Rust bonk game engine: rigid-body physics, map loading, and reference simulation"
+default-run = "bonk-bench"
 
 [dependencies]
-ureq = { version = "2.12", default-features = false, features = ["tls"] }
-rustls = { version = "0.23", default-features = false, features = [
-    "ring",
-    "std",
-    "tls12",
-] }
-webpki-roots = "0.26"
 serde = { version = "1", features = ["derive"] }
-libc = "0.2"
 serde_json = { version = "1", default-features = false, features = [
     "preserve_order",
     "float_roundtrip",
 ] }
 rustc-hash = "2.1"
 smallvec = "1"
-str0m = { version = "0.16", default-features = false, features = [
-    "rust-crypto",
-] }
-macroquad = "0.4.16"
-
-[[bin]]
-name = "bonk-game"
-path = "src/bin/bonk_game.rs"
 
 [[bin]]
 name = "bonk-bench"

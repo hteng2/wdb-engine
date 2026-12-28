@@ -12,12 +12,6 @@ use super::cache::CachedJoint;
 use super::init::{vf, vi};
 use super::*;
 use serde_json::Value;
-use std::sync::{Arc, LazyLock};
-
-fn ground_name() -> Arc<str> {
-    static NAME: LazyLock<Arc<str>> = LazyLock::new(|| Arc::from("Ground"));
-    NAME.clone()
-}
 
 #[derive(Clone, Copy, Default)]
 pub struct SimBody {
@@ -142,9 +136,7 @@ impl MapSim {
             &Value::Array(bodies_in.clone()),
             &Value::Array(joints_in.clone()),
         );
-        if !cache.shrink_shapes.is_empty() {
-            return None;
-        }
+
         if cache.bodies.len() != bodies_in.len() || cache.joints.len() != joints_in.len() {
             return None;
         }
@@ -155,11 +147,6 @@ impl MapSim {
                 None => {}
                 Some(CachedJoint::Lpj { .. }) => {}
                 _ => return None,
-            }
-        }
-        for body in cache.bodies.iter().flatten() {
-            if body.has_force_zone && body.force_zone.enabled {
-                return None;
             }
         }
 
@@ -218,7 +205,7 @@ impl MapSim {
             };
             bodies.push(SimBody { p, a, lv, av });
 
-            let mut fixtures = cached_body.template_fixtures.clone();
+            let mut fixtures = cached_body.template_fixtures.to_vec();
             for (fi, fixture) in fixtures.iter_mut().enumerate() {
                 let cached_fixture = &cached_body.fixtures[fi];
                 if !cap_marks.is_empty() {
@@ -232,7 +219,6 @@ impl MapSim {
                         .unwrap_or((-1, -1));
                     fixture.cap_zone = cap_id >= 0;
                     fixture.cap_type = cap_type;
-                    fixture.cap_id = cap_id;
                 }
                 if cached_body.kind == BodyKind::Static {
                     fixture.static_aabb = Some(fixture.shape.aabb(p, a));
@@ -283,8 +269,7 @@ impl MapSim {
         let world = &mut self.world;
         let ground_body = Body {
             kind: BodyKind::Static,
-            name: ground_name(),
-            fixtures: world.take_fixture_vec(),
+            fixtures: FixtureList::Owned(world.take_fixture_vec()),
             ..Body::default()
         };
         world.add_body(ground_body);
@@ -297,8 +282,7 @@ impl MapSim {
             let bs = self.bodies[bi];
             let mut body = Body {
                 kind: cached_body.kind,
-                name: cached_body.name.clone(),
-                fixtures: world.take_fixture_vec(),
+                fixtures: FixtureList::new(),
                 pos: bs.p,
                 angle: bs.a,
                 vel: if cached_body.kind == BodyKind::Static {
@@ -322,13 +306,11 @@ impl MapSim {
                 bullet: cached_body.bullet,
                 collide_players: cached_body.collide_players,
                 grapple_target: true,
+                floor_team: cached_body.floor_team,
                 group_mask: cached_body.group_mask,
                 group: cached_body.group,
                 ..Body::default()
             };
-            if cached_body.has_force_zone {
-                body.force_zone = cached_body.force_zone.clone();
-            }
             if let Some(template) = &self.fixture_templates[bi] {
                 body.fixtures.extend_from_slice(template);
             }

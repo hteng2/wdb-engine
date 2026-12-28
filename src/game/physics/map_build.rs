@@ -113,7 +113,6 @@ pub fn build_physics(map: &MapFile) -> MapPhysics {
         let is_static = kind == BodyKind::Static;
         let mut body = Body {
             kind,
-            name: std::sync::Arc::from(mb.props.name.as_str()),
             pos: V2::new(
                 (p.x as f64 + 365.0) * inv_ppm,
                 (p.y as f64 + 250.0) * inv_ppm,
@@ -144,7 +143,7 @@ pub fn build_physics(map: &MapFile) -> MapPhysics {
             },
             collide_players,
             grapple_target: true,
-            force_zone: mb.force_zone.clone(),
+            floor_team: floor_team_for_name(&mb.props.name),
             group_mask,
             group,
             ..Body::default()
@@ -217,7 +216,6 @@ pub fn build_physics(map: &MapFile) -> MapPhysics {
             };
             let fixture = Fixture {
                 shape: std::sync::Arc::new(local_shape),
-                color: fx.color.unwrap_or(0xcccccc),
                 density,
                 friction,
                 restitution,
@@ -226,7 +224,6 @@ pub fn build_physics(map: &MapFile) -> MapPhysics {
                 no_grapple: fx.no_grapple,
                 collide_players: fx.friction_players.unwrap_or(collide_players),
                 density_scaled: true,
-                inner_grapple: fx.inner_grapple,
                 cap_zone: map
                     .cap_zones
                     .iter()
@@ -237,15 +234,7 @@ pub fn build_physics(map: &MapFile) -> MapPhysics {
                     .find(|cz| cz.fixture == mfi_usize as i32)
                     .map(|cz| cz.zone_type as i32)
                     .unwrap_or(-1),
-                cap_id: map
-                    .cap_zones
-                    .iter()
-                    .position(|cz| cz.fixture == mfi_usize as i32)
-                    .map(|x| x as i32)
-                    .unwrap_or(-1),
                 vtolwing: false,
-                cat_bits: 0,
-                mask_bits: 0,
                 filter_cat: 0,
                 filter_mask: 0,
                 static_aabb: None,
@@ -266,7 +255,6 @@ pub fn build_physics(map: &MapFile) -> MapPhysics {
     } else {
         world.add_body(Body {
             kind: BodyKind::Static,
-            name: std::sync::Arc::from("Ground"),
             ..Body::default()
         })
     };

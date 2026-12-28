@@ -230,11 +230,28 @@ impl Default for Trig {
 impl Trig {
     #[inline]
     pub fn from_angle(angle: f64) -> Self {
+        // cos(-a) == cos(a) and sin(-a) == -sin(a) bit-for-bit in the system
+        // libm, so one sin/cos pair produces both the positive and negative
+        // tables. The negated sine still goes through `js_round` on `-s` to
+        // preserve Math.round's tie-toward-+inf rounding and signed zeros.
+        if angle == 0.0 {
+            return Self {
+                cos: 1.0,
+                sin: angle,
+                ncos: 1.0,
+                nsin: -angle,
+            };
+        }
+        let s = angle.sin();
+        let c = angle.cos();
+        let cos = js_round(c * 10000000.0) / 10000000.0;
+        let sin = js_round(s * 10000000.0) / 10000000.0;
+        let nsin = js_round(-s * 10000000.0) / 10000000.0;
         Self {
-            cos: safe_cos(angle),
-            sin: safe_sin(angle),
-            ncos: safe_cos(-angle),
-            nsin: safe_sin(-angle),
+            cos,
+            sin,
+            ncos: cos,
+            nsin,
         }
     }
     #[inline]
@@ -337,12 +354,23 @@ impl LocalShape {
                     let v = poly.verts[idx];
                     let px = pos.x + (v.x * cos - v.y * sin);
                     let py = pos.y + (v.x * sin + v.y * cos);
-                    min.x = min.x.min(px);
-                    min.y = min.y.min(py);
-                    max.x = max.x.max(px);
-                    max.y = max.y.max(py);
+                    if px < min.x {
+                        min.x = px;
+                    }
+                    if px > max.x {
+                        max.x = px;
+                    }
+                    if py < min.y {
+                        min.y = py;
+                    }
+                    if py > max.y {
+                        max.y = py;
+                    }
                 }
-                (min, max)
+                (
+                    V2::new(min.x - POLY_RADIUS, min.y - POLY_RADIUS),
+                    V2::new(max.x + POLY_RADIUS, max.y + POLY_RADIUS),
+                )
             }
             LocalShape::Poly { pts, .. } => {
                 let mut min = V2::new(f64::MAX, f64::MAX);
@@ -350,12 +378,23 @@ impl LocalShape {
                 for p in pts {
                     let wx = pos.x + (p.x * cos - p.y * sin);
                     let wy = pos.y + (p.x * sin + p.y * cos);
-                    min.x = min.x.min(wx);
-                    min.y = min.y.min(wy);
-                    max.x = max.x.max(wx);
-                    max.y = max.y.max(wy);
+                    if wx < min.x {
+                        min.x = wx;
+                    }
+                    if wx > max.x {
+                        max.x = wx;
+                    }
+                    if wy < min.y {
+                        min.y = wy;
+                    }
+                    if wy > max.y {
+                        max.y = wy;
+                    }
                 }
-                (min, max)
+                (
+                    V2::new(min.x - POLY_RADIUS, min.y - POLY_RADIUS),
+                    V2::new(max.x + POLY_RADIUS, max.y + POLY_RADIUS),
+                )
             }
         }
     }
@@ -502,7 +541,6 @@ pub fn convex_hull(points: &[V2]) -> Vec<V2> {
 #[derive(Clone, Debug)]
 pub struct Fixture {
     pub shape: std::sync::Arc<LocalShape>,
-    pub color: u32,
     pub density: f64,
     pub friction: f64,
     pub restitution: f64,
@@ -513,24 +551,50 @@ pub struct Fixture {
     /// Whether this fixture's density is multiplied by the body's dynamic
     /// density scale (heavy mode). The reference only rescales the main disc.
     pub density_scaled: bool,
-    /// Reference fixture `ig` (allow grappling while the player is inside it).
-    pub inner_grapple: bool,
     /// Fixture marked as a cap zone (`capZones`).
     pub cap_zone: bool,
     /// Reference `capType` (1 = capture zone, other = team goal).
     pub cap_type: i32,
-    /// Reference `capID` (index into `capZones`).
-    pub cap_id: i32,
     /// VTOL wing fixture (`userData.type == "vtolwing"`).
     pub vtolwing: bool,
-    /// Explicit Box2D `categoryBits` / `maskBits` override (0 = engine default).
-    pub cat_bits: u32,
-    pub mask_bits: u32,
-    /// Precomputed effective Box2D filter bits (set by `World::add_body`).
+    /// Precomputed effective Box2D filter bits (set by `World::add_body` or
+    /// the static fixture cache).
     pub filter_cat: u32,
     pub filter_mask: u32,
     /// Precomputed world AABB for fixtures of never-moving static bodies.
     pub static_aabb: Option<(V2, V2)>,
+}
+
+/// Effective Box2D contact filter bits for a fixture.
+#[inline]
+pub(crate) fn fixture_filter_bits(
+    is_disc: bool,
+    is_arrow: bool,
+    group: u8,
+    group_mask: u8,
+    collide_players: bool,
+) -> (u32, u32) {
+    if is_disc || is_arrow {
+        return (1, 0xffff);
+    }
+    let cat = (group as u32) << 2;
+    let mut mask = 0xffffu32;
+    if !collide_players {
+        mask &= !1;
+    }
+    if (group_mask & 1) == 0 {
+        mask &= !4;
+    }
+    if (group_mask & 2) == 0 {
+        mask &= !8;
+    }
+    if (group_mask & 4) == 0 {
+        mask &= !16;
+    }
+    if (group_mask & 8) == 0 {
+        mask &= !32;
+    }
+    (cat, mask)
 }
 
 impl Default for Fixture {
@@ -540,7 +604,6 @@ impl Default for Fixture {
                 c: V2::default(),
                 r: 1.0,
             }),
-            color: 0xcccccc,
             density: 0.3,
             friction: 0.3,
             restitution: 0.8,
@@ -549,13 +612,9 @@ impl Default for Fixture {
             no_grapple: false,
             collide_players: true,
             density_scaled: true,
-            inner_grapple: false,
             cap_zone: false,
             cap_type: -1,
-            cap_id: -1,
             vtolwing: false,
-            cat_bits: 0,
-            mask_bits: 0,
             filter_cat: 0,
             filter_mask: 0,
             static_aabb: None,
@@ -563,23 +622,93 @@ impl Default for Fixture {
     }
 }
 
+/// Fixture storage that can share an immutable map template across ticks.
+#[derive(Clone, Debug)]
+pub enum FixtureList {
+    Owned(Vec<Fixture>),
+    Shared(std::sync::Arc<[Fixture]>),
+}
+
+impl FixtureList {
+    pub fn new() -> Self {
+        FixtureList::Owned(Vec::new())
+    }
+    pub fn push(&mut self, fixture: Fixture) {
+        match self {
+            FixtureList::Owned(v) => v.push(fixture),
+            FixtureList::Shared(shared) => {
+                let mut v = shared.to_vec();
+                v.push(fixture);
+                *self = FixtureList::Owned(v);
+            }
+        }
+    }
+    pub fn extend_from_slice(&mut self, slice: &[Fixture]) {
+        match self {
+            FixtureList::Owned(v) => v.extend_from_slice(slice),
+            FixtureList::Shared(shared) => {
+                let mut v = shared.to_vec();
+                v.extend_from_slice(slice);
+                *self = FixtureList::Owned(v);
+            }
+        }
+    }
+    pub fn reserve(&mut self, additional: usize) {
+        match self {
+            FixtureList::Owned(v) => v.reserve(additional),
+            FixtureList::Shared(_) => {}
+        }
+    }
+    pub fn capacity(&self) -> usize {
+        match self {
+            FixtureList::Owned(v) => v.capacity(),
+            FixtureList::Shared(_) => usize::MAX,
+        }
+    }
+}
+
+impl Default for FixtureList {
+    fn default() -> Self {
+        FixtureList::new()
+    }
+}
+
+impl std::ops::Deref for FixtureList {
+    type Target = [Fixture];
+    fn deref(&self) -> &[Fixture] {
+        match self {
+            FixtureList::Owned(v) => v,
+            FixtureList::Shared(s) => s,
+        }
+    }
+}
+
+impl<'a> IntoIterator for &'a FixtureList {
+    type Item = &'a Fixture;
+    type IntoIter = std::slice::Iter<'a, Fixture>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Body {
     pub kind: BodyKind,
-    pub name: std::sync::Arc<str>,
     /// Transform position (`b2Body.m_xf.position`, state `p`).
     pub pos: V2,
     /// Cached SafeTrig values for `angle` (refreshed whenever `angle` changes).
     pub trig: Trig,
     /// World center of mass (`b2Sweep.c`).
     pub center: V2,
+    /// Cached `trig.rot(local_center)`, refreshed whenever `trig` or
+    /// `local_center` changes.
+    pub center_offset: V2,
     /// Center of mass in body-local coordinates (`b2Sweep.localCenter`).
     pub local_center: V2,
     pub angle: f64,
     pub vel: V2,
     pub ang_vel: f64,
     pub force: V2,
-    pub torque: f64,
     pub mass: f64,
     pub inv_mass: f64,
     pub inertia: f64,
@@ -591,8 +720,6 @@ pub struct Body {
     pub collide_players: bool,
     pub group_mask: u8,
     pub group: u8,
-    pub is_player: bool,
-    pub enabled: bool,
     pub bullet: bool,
     /// Sweep start center of mass and angle (`b2Sweep.c0` / `a0`, at `sweep_t0`).
     pub sweep_pos0: V2,
@@ -604,8 +731,8 @@ pub struct Body {
     /// True for map physics bodies (reference `userData.type == "phys"`),
     /// which are the only bodies grapple queries consider.
     pub grapple_target: bool,
-    /// Reference body `fz`: freeze/force zone parameters.
-    pub force_zone: super::map::ForceZone,
+    /// Team-colored floor body tag (WDB optimization): 0 none, 2 red, 3 blue.
+    pub floor_team: u32,
     /// Disc metadata (`userData.type == "disc"`).
     pub is_disc: bool,
     pub disc_id: usize,
@@ -614,33 +741,23 @@ pub struct Body {
     pub is_arrow: bool,
     pub arrow_owner: i32,
     pub arrow_team: u32,
-    pub arrow_fte: i64,
     pub density_scale: f64,
-    pub fixtures: Vec<Fixture>,
-    pub aabb_min: V2,
-    pub aabb_max: V2,
-}
-
-fn empty_body_name() -> std::sync::Arc<str> {
-    static EMPTY_NAME: std::sync::LazyLock<std::sync::Arc<str>> =
-        std::sync::LazyLock::new(|| std::sync::Arc::from(""));
-    EMPTY_NAME.clone()
+    pub fixtures: FixtureList,
 }
 
 impl Default for Body {
     fn default() -> Self {
         Self {
             kind: BodyKind::Static,
-            name: empty_body_name(),
             pos: V2::default(),
             trig: Trig::default(),
             center: V2::default(),
+            center_offset: V2::default(),
             local_center: V2::default(),
             angle: 0.0,
             vel: V2::default(),
             ang_vel: 0.0,
             force: V2::default(),
-            torque: 0.0,
             mass: 0.0,
             inv_mass: 0.0,
             inertia: 0.0,
@@ -652,8 +769,6 @@ impl Default for Body {
             collide_players: true,
             group_mask: 0b1111,
             group: 0b0001,
-            is_player: false,
-            enabled: true,
             bullet: false,
             sweep_pos0: V2::default(),
             sweep_angle0: 0.0,
@@ -661,20 +776,43 @@ impl Default for Body {
             sweep_end_angle: 0.0,
             sweep_t0: 0.0,
             grapple_target: false,
-            force_zone: super::map::ForceZone::default(),
+            floor_team: 0,
             is_disc: false,
             disc_id: 0,
             team: 0,
             is_arrow: false,
             arrow_owner: -1,
             arrow_team: 0,
-            arrow_fte: 0,
             density_scale: 1.0,
-            fixtures: Vec::new(),
-            aabb_min: V2::default(),
-            aabb_max: V2::default(),
+            fixtures: FixtureList::new(),
         }
     }
+}
+
+/// Team tag for a map floor body derived from its name (WDB optimization).
+/// 0 = not a team floor, 2 = red, 3 = blue.
+#[inline]
+pub fn floor_team_for_name(name: &str) -> u32 {
+    match name {
+        "Blue Floor" => 3,
+        "Red Floor" => 2,
+        _ => 0,
+    }
+}
+
+/// True when a disc on `disc_team` must not touch/grapple a floor body tagged
+/// `floor_team`. FFA (team 1) and non-red/blue teams keep default behavior.
+#[inline]
+pub fn floor_blocks_disc(disc_team: u32, floor_team: u32) -> bool {
+    floor_team != 0 && (disc_team == 2 || disc_team == 3) && disc_team != floor_team
+}
+
+/// True for the flat floor slabs (axis-aligned boxes). The floor bodies also
+/// contain angled center ramps that cross the map midline and are genuinely
+/// reachable from the other side, so only the flat slabs are team-filtered.
+#[inline]
+pub fn fixture_is_floor_slab(f: &Fixture) -> bool {
+    matches!(f.shape.as_ref(), LocalShape::Box { a, .. } if *a == 0.0)
 }
 
 impl Body {
@@ -688,31 +826,76 @@ impl Body {
     #[inline]
     pub fn refresh_trig(&mut self) {
         self.trig = Trig::from_angle(self.angle);
+        self.center_offset = self.trig.rot(self.local_center);
     }
 
     #[inline]
     pub fn set_angle(&mut self, angle: f64) {
         self.angle = angle;
         self.trig = Trig::from_angle(angle);
+        self.center_offset = self.trig.rot(self.local_center);
     }
 
+    #[inline]
     pub fn sync_from_center(&mut self, center: V2, angle: f64) {
         self.center = center;
         if angle.to_bits() != self.angle.to_bits() {
             self.angle = angle;
             self.trig = Trig::from_angle(angle);
+            self.center_offset = self.trig.rot(self.local_center);
         }
-        self.pos = center - self.trig.rot(self.local_center);
+        self.pos = center - self.center_offset;
     }
-
     /// Set a transform position/angle and derive the matching world center.
     pub fn set_transform(&mut self, pos: V2, angle: f64) {
         self.pos = pos;
         if angle.to_bits() != self.angle.to_bits() {
             self.angle = angle;
             self.trig = Trig::from_angle(angle);
+            self.center_offset = self.trig.rot(self.local_center);
         }
-        self.center = pos + self.trig.rot(self.local_center);
+        self.center = pos + self.center_offset;
+    }
+
+    /// Reset every field except `fixtures` to its `Default` value, for reusing
+    /// a body slot in place.
+    pub fn reset_in_place(&mut self) {
+        self.kind = BodyKind::Static;
+        self.pos = V2::default();
+        self.trig = Trig::default();
+        self.center = V2::default();
+        self.center_offset = V2::default();
+        self.local_center = V2::default();
+        self.angle = 0.0;
+        self.vel = V2::default();
+        self.ang_vel = 0.0;
+        self.force = V2::default();
+        self.mass = 0.0;
+        self.inv_mass = 0.0;
+        self.inertia = 0.0;
+        self.inv_inertia = 0.0;
+        self.damping_lin = 0.0;
+        self.damping_ang = 0.0;
+        self.fixed_rotation = false;
+        self.constant_force = V2::default();
+        self.collide_players = true;
+        self.group_mask = 0b1111;
+        self.group = 0b0001;
+        self.bullet = false;
+        self.sweep_pos0 = V2::default();
+        self.sweep_angle0 = 0.0;
+        self.sweep_end = V2::default();
+        self.sweep_end_angle = 0.0;
+        self.sweep_t0 = 0.0;
+        self.grapple_target = false;
+        self.floor_team = 0;
+        self.is_disc = false;
+        self.disc_id = 0;
+        self.team = 0;
+        self.is_arrow = false;
+        self.arrow_owner = -1;
+        self.arrow_team = 0;
+        self.density_scale = 1.0;
     }
 
     pub fn recompute_mass(&mut self) {
@@ -763,6 +946,7 @@ impl Body {
         }
         self.mass = mass;
         self.local_center = center;
+        self.center_offset = self.trig.rot(self.local_center);
     }
 
     pub fn compute_aabb(&self) -> (V2, V2) {
@@ -791,12 +975,6 @@ impl Body {
             max = self.pos;
         }
         (min, max)
-    }
-
-    pub fn update_aabb(&mut self) {
-        let (min, max) = self.compute_aabb();
-        self.aabb_min = min;
-        self.aabb_max = max;
     }
 
     pub fn point_velocity(&self, world_point: V2) -> V2 {
@@ -1063,14 +1241,8 @@ struct Scratch {
     // Contact detection.
     pair_buffer: Vec<(usize, usize)>,
     found_contacts: Vec<Contact>,
-    keyed: Vec<(u64, Contact)>,
     // Continuous collision (TOI).
     saved_contacts: Vec<Contact>,
-    contact_list: Vec<(
-        (usize, usize, usize, usize),
-        (usize, usize, usize, usize),
-        usize,
-    )>,
     live: Vec<usize>,
     contact_adj_toi: Vec<Vec<usize>>,
     joint_adj_toi: Vec<Vec<usize>>,
@@ -1166,6 +1338,9 @@ pub(super) struct FixedPair {
     friction: f64,
     restitution: f64,
     death: bool,
+    /// Whether game/contact rules allow the manifold (false pairs still touch
+    /// and occupy a contact-order slot).
+    allowed: bool,
 }
 
 pub(super) struct FixedPairs {
@@ -1204,6 +1379,13 @@ pub struct World {
     pub auto_joint_gameplay: bool,
     /// Precomputed candidate pairs for a fixed map (see `FixedPairs`).
     pub(super) fixed_pairs: Option<FixedPairs>,
+    /// Precomputed map-only pairs for worlds that also contain discs (local
+    /// map body/proxy indices; installed with a per-step offset).
+    map_fixed: Option<FixedPairs>,
+    map_fixed_key: u64,
+    map_fixed_key_valid: bool,
+    /// Body pairs that cannot collide because of a joint (refreshed per tick).
+    disabled_collision: Vec<(usize, usize)>,
     solver_contacts: Vec<Contact>,
     /// Monotonic contact creation counter (reference `b2ContactManager` list
     /// order: newly created contacts are prepended).
@@ -1224,6 +1406,8 @@ pub struct World {
     step_initial: Vec<(V2, f64)>,
     broadphase: StepBroadphase,
     scratch: Scratch,
+    /// Next body slot index to write when building bodies in place.
+    build_cursor: usize,
 }
 
 /// Axis-aligned box matching `b2AABB` (lower/upper bound).
@@ -1240,9 +1424,18 @@ impl BroadAabb {
     }
     #[inline]
     fn combine(a: Self, b: Self) -> Self {
+        // Plain comparisons instead of `f64::min`/`max`: all broadphase
+        // coordinates are finite, and the intrinsic's NaN handling is not
+        // needed here.
         Self::new(
-            V2::new(a.lo.x.min(b.lo.x), a.lo.y.min(b.lo.y)),
-            V2::new(a.hi.x.max(b.hi.x), a.hi.y.max(b.hi.y)),
+            V2::new(
+                if a.lo.x < b.lo.x { a.lo.x } else { b.lo.x },
+                if a.lo.y < b.lo.y { a.lo.y } else { b.lo.y },
+            ),
+            V2::new(
+                if a.hi.x > b.hi.x { a.hi.x } else { b.hi.x },
+                if a.hi.y > b.hi.y { a.hi.y } else { b.hi.y },
+            ),
         )
     }
     #[inline]
@@ -1315,13 +1508,22 @@ struct DynamicTree {
     /// Minimum |norm1 - norm2| across the insertion decisions of the current
     /// full rebuild (used to certify cached topology reuse).
     min_margin: f64,
+    track_margin: bool,
     /// Set when `move_proxy` mutates the tree topology (TOI fixture moves).
     topology_dirty: bool,
+    /// Sequential allocation cursor used during a full `rebuild`.
+    rebuild_cursor: usize,
+    rebuilding: bool,
 }
 
 impl DynamicTree {
     #[inline]
     fn allocate_node(&mut self) -> usize {
+        if self.rebuilding {
+            let i = self.rebuild_cursor;
+            self.rebuild_cursor += 1;
+            return i;
+        }
         if self.free != NONE {
             let i = self.free;
             self.free = self.nodes[i].parent;
@@ -1401,61 +1603,98 @@ impl DynamicTree {
         self.insert_leaf(node);
         node
     }
+    #[inline]
     fn insert_leaf(&mut self, leaf: usize) {
         if self.root == NONE {
             self.root = leaf;
             self.nodes[leaf].parent = NONE;
             return;
         }
-        let center = self.nodes[leaf].center;
         let mut sibling = self.root;
-        while self.nodes[sibling].child1 != NONE {
-            let c1 = self.nodes[sibling].child1;
-            let c2 = self.nodes[sibling].child2;
-            let center1 = self.nodes[c1].center;
-            let center2 = self.nodes[c2].center;
-            let norm1 = (center1.x - center.x).abs() + (center1.y - center.y).abs();
-            let norm2 = (center2.x - center.x).abs() + (center2.y - center.y).abs();
-            let margin = (norm1 - norm2).abs();
-            if margin < self.min_margin {
-                self.min_margin = margin;
+        let mut min_margin = self.min_margin;
+        let track_margin = self.track_margin;
+        // SAFETY: every node index stored in the tree refers to a live slot in
+        // `self.nodes`. `allocate_node` is only called after the traversal.
+        unsafe {
+            let base = self.nodes.as_ptr();
+            let center = (*base.add(leaf)).center;
+            if track_margin {
+                loop {
+                    let node = &*base.add(sibling);
+                    let c1 = node.child1;
+                    if c1 == NONE {
+                        break;
+                    }
+                    let c2 = node.child2;
+                    let center1 = (*base.add(c1)).center;
+                    let center2 = (*base.add(c2)).center;
+                    let norm1 = (center1.x - center.x).abs() + (center1.y - center.y).abs();
+                    let norm2 = (center2.x - center.x).abs() + (center2.y - center.y).abs();
+                    let margin = (norm1 - norm2).abs();
+                    if margin < min_margin {
+                        min_margin = margin;
+                    }
+                    sibling = if norm1 < norm2 { c1 } else { c2 };
+                }
+            } else {
+                loop {
+                    let node = &*base.add(sibling);
+                    let c1 = node.child1;
+                    if c1 == NONE {
+                        break;
+                    }
+                    let c2 = node.child2;
+                    let center1 = (*base.add(c1)).center;
+                    let center2 = (*base.add(c2)).center;
+                    let norm1 = (center1.x - center.x).abs() + (center1.y - center.y).abs();
+                    let norm2 = (center2.x - center.x).abs() + (center2.y - center.y).abs();
+                    sibling = if norm1 < norm2 { c1 } else { c2 };
+                }
             }
-            sibling = if norm1 < norm2 { c1 } else { c2 };
         }
+        self.min_margin = min_margin;
         let node1 = self.nodes[sibling].parent;
         let node2 = self.allocate_node();
-        self.nodes[node2].parent = node1;
-        let leaf_aabb = self.nodes[leaf].aabb;
-        let sib_aabb = self.nodes[sibling].aabb;
-        self.nodes[node2].set_aabb(BroadAabb::combine(leaf_aabb, sib_aabb));
-        self.nodes[node2].child1 = sibling;
-        self.nodes[node2].child2 = leaf;
-        if node1 != NONE {
-            if self.nodes[node1].child1 == sibling {
-                self.nodes[node1].child1 = node2;
-            } else {
-                self.nodes[node1].child2 = node2;
-            }
-            self.nodes[sibling].parent = node2;
-            self.nodes[leaf].parent = node2;
-            let mut cur1 = node1;
-            let mut cur2 = node2;
-            while cur1 != NONE {
-                let cur_aabb = self.nodes[cur2].aabb;
-                if self.nodes[cur1].aabb.contains(&cur_aabb) {
-                    break;
+        let nodes = self.nodes.as_mut_ptr();
+        // SAFETY: `node1`, `sibling`, `leaf`, `node2` are all valid node indices.
+        unsafe {
+            let leaf_node = &mut *nodes.add(leaf);
+            let sib_node = &mut *nodes.add(sibling);
+            let new_node = &mut *nodes.add(node2);
+            new_node.parent = node1;
+            let combined = BroadAabb::combine(leaf_node.aabb, sib_node.aabb);
+            new_node.set_aabb(combined);
+            new_node.child1 = sibling;
+            new_node.child2 = leaf;
+            if node1 != NONE {
+                let p = &mut *nodes.add(node1);
+                if p.child1 == sibling {
+                    p.child1 = node2;
+                } else {
+                    p.child2 = node2;
                 }
-                let c1 = self.nodes[cur1].child1;
-                let c2 = self.nodes[cur1].child2;
-                let combined = BroadAabb::combine(self.nodes[c1].aabb, self.nodes[c2].aabb);
-                self.nodes[cur1].set_aabb(combined);
-                cur2 = cur1;
-                cur1 = self.nodes[cur1].parent;
+                sib_node.parent = node2;
+                leaf_node.parent = node2;
+                let mut cur1 = node1;
+                let mut cur2 = node2;
+                while cur1 != NONE {
+                    let cur_aabb = (*nodes.add(cur2)).aabb;
+                    let cur1_node = &mut *nodes.add(cur1);
+                    if cur1_node.aabb.contains(&cur_aabb) {
+                        break;
+                    }
+                    let c1 = cur1_node.child1;
+                    let c2 = cur1_node.child2;
+                    let combined = BroadAabb::combine((*nodes.add(c1)).aabb, (*nodes.add(c2)).aabb);
+                    cur1_node.set_aabb(combined);
+                    cur2 = cur1;
+                    cur1 = cur1_node.parent;
+                }
+            } else {
+                sib_node.parent = node2;
+                leaf_node.parent = node2;
+                self.root = node2;
             }
-        } else {
-            self.nodes[sibling].parent = node2;
-            self.nodes[leaf].parent = node2;
-            self.root = node2;
         }
     }
     /// Reference `b2DynamicTree.Query` (stack pushes child1 then child2, so
@@ -1509,8 +1748,13 @@ struct TreeCache {
 struct StepBroadphase {
     /// (body index, fixture index, leaf node id), in fixture creation order.
     proxies: Vec<(usize, usize, usize)>,
-    /// Per body, per fixture proxy index (`None` for `no_physics` fixtures).
-    body_proxies: Vec<Vec<Option<usize>>>,
+    /// Per proxy, the unexpanded fixture AABB at the step-initial transform
+    /// (only populated by a full rebuild, empty when the cached tree is used).
+    tight_aabbs: Vec<BroadAabb>,
+    /// Flat per-fixture proxy indices; body `bi` owns
+    /// `fixture_proxies[body_proxy_start[bi]..body_proxy_start[bi+1]]`.
+    body_proxy_start: Vec<usize>,
+    fixture_proxies: Vec<Option<usize>>,
     tree: DynamicTree,
     move_buffer: Vec<usize>,
     cache: Option<TreeCache>,
@@ -1583,10 +1827,17 @@ fn collect_cached_leaf_aabbs(
 impl StepBroadphase {
     /// Rebuild the broadphase tree from step-initial body transforms.
     fn rebuild(&mut self, world: &World) {
-        let cache = self.cache.take();
+        self.tight_aabbs.clear();
+        let cache_eligible = !world.bodies.iter().any(|b| b.is_disc || b.is_arrow);
+        let cache = if cache_eligible {
+            self.cache.take()
+        } else {
+            self.cache = None;
+            None
+        };
         if let Some(cache) = cache {
             let layout_ok = self.proxies.len() == cache.proxy_layout.len()
-                && self.body_proxies.len() == cache.body_count;
+                && self.body_proxy_start.len() == cache.body_count + 1;
             if layout_ok {
                 if let Some(max_delta) = collect_cached_leaf_aabbs(
                     world,
@@ -1612,18 +1863,25 @@ impl StepBroadphase {
         let fixture_count: usize = world.bodies.iter().map(|b| b.fixtures.len()).sum();
         self.proxies.clear();
         self.proxies.reserve(fixture_count);
+        self.tight_aabbs.reserve(fixture_count);
+        let total_nodes = fixture_count.saturating_mul(2).saturating_sub(1);
         self.tree.nodes.clear();
-        self.tree.nodes.reserve(fixture_count * 2);
+        self.tree.nodes.resize(total_nodes, TreeNode::empty());
+        self.tree.rebuild_cursor = 0;
+        self.tree.rebuilding = true;
         self.tree.root = NONE;
         self.tree.free = NONE;
         self.tree.min_margin = f64::INFINITY;
+        self.tree.track_margin = cache_eligible;
         self.tree.topology_dirty = false;
         self.move_buffer.clear();
-        self.body_proxies.resize_with(world.bodies.len(), Vec::new);
-        for (bi, per_body) in self.body_proxies.iter_mut().enumerate() {
+        self.body_proxy_start.clear();
+        self.body_proxy_start.resize(world.bodies.len() + 1, 0);
+        self.fixture_proxies.clear();
+        self.fixture_proxies.reserve(fixture_count);
+        for bi in 0..world.bodies.len() {
+            self.body_proxy_start[bi] = self.fixture_proxies.len();
             let b = &world.bodies[bi];
-            per_body.clear();
-            per_body.reserve(b.fixtures.len());
             let (pos, angle) = world
                 .step_initial
                 .get(bi)
@@ -1632,7 +1890,7 @@ impl StepBroadphase {
             let mut trig: Option<(f64, f64)> = None;
             for (fi, f) in b.fixtures.iter().enumerate() {
                 if f.no_physics {
-                    per_body.push(None);
+                    self.fixture_proxies.push(None);
                     continue;
                 }
                 let (lo, hi) = match f.static_aabb {
@@ -1649,10 +1907,17 @@ impl StepBroadphase {
                     }
                 };
                 let pi = self.proxies.len();
-                let leaf = self.tree.create_proxy(BroadAabb::new(lo, hi), pi);
+                let tight = BroadAabb::new(lo, hi);
+                let leaf = self.tree.create_proxy(tight, pi);
                 self.proxies.push((bi, fi, leaf));
-                per_body.push(Some(pi));
+                self.tight_aabbs.push(tight);
+                self.fixture_proxies.push(Some(pi));
             }
+        }
+        self.body_proxy_start[world.bodies.len()] = self.fixture_proxies.len();
+        self.tree.rebuilding = false;
+        if !cache_eligible {
+            return;
         }
         let proxy_layout: Vec<(usize, usize)> =
             self.proxies.iter().map(|&(bi, fi, _)| (bi, fi)).collect();
@@ -1745,7 +2010,7 @@ impl StepBroadphase {
     /// newest-first, move proxies, and buffer those that left their fat AABB.
     fn synchronize_body(&mut self, world: &World, bi: usize) {
         let b = &world.bodies[bi];
-        if b.kind == BodyKind::Static || !b.enabled {
+        if b.kind == BodyKind::Static {
             return;
         }
         let angle1 = b.sweep_angle0;
@@ -1759,18 +2024,44 @@ impl StepBroadphase {
         let angle2 = b.angle;
         let displacement = pos2 - pos1;
         let (cos2, sin2) = (b.trig.cos, b.trig.sin);
+        let same_second = pos2.x.to_bits() == pos1.x.to_bits()
+            && pos2.y.to_bits() == pos1.y.to_bits()
+            && angle2.to_bits() == angle1.to_bits();
+        let reuse_first = self.tight_aabbs.len() == self.proxies.len()
+            && world.step_initial.get(bi).map_or(false, |&(p, a)| {
+                p.x.to_bits() == pos1.x.to_bits()
+                    && p.y.to_bits() == pos1.y.to_bits()
+                    && a.to_bits() == angle1.to_bits()
+            });
+        // A body that did not move at all keeps every leaf's fat AABB unchanged
+        // (the rebuild leaf already contains the tight AABB), so no proxy moves
+        // or gets buffered.
+        if same_second && reuse_first {
+            return;
+        }
+        let proxy_start = self.body_proxy_start[bi];
         for fi in (0..b.fixtures.len()).rev() {
             let f = &b.fixtures[fi];
             if f.no_physics {
                 continue;
             }
-            let Some(Some(pidx)) = self.body_proxies[bi].get(fi).copied() else {
+            let Some(Some(pidx)) = self.fixture_proxies.get(proxy_start + fi).copied() else {
                 continue;
             };
             let leaf = self.proxies[pidx].2;
-            let (lo1, hi1) = f.shape.aabb_with_trig(pos1, angle1, cos1, sin1);
-            let (lo2, hi2) = f.shape.aabb_with_trig(pos2, angle2, cos2, sin2);
-            let combined = BroadAabb::combine(BroadAabb::new(lo1, hi1), BroadAabb::new(lo2, hi2));
+            let a1 = if reuse_first {
+                self.tight_aabbs[pidx]
+            } else {
+                let (lo1, hi1) = f.shape.aabb_with_trig(pos1, angle1, cos1, sin1);
+                BroadAabb::new(lo1, hi1)
+            };
+            let a2 = if same_second {
+                a1
+            } else {
+                let (lo2, hi2) = f.shape.aabb_with_trig(pos2, angle2, cos2, sin2);
+                BroadAabb::new(lo2, hi2)
+            };
+            let combined = BroadAabb::combine(a1, a2);
             if self.tree.move_proxy(leaf, combined, displacement) {
                 self.move_buffer.push(pidx);
             }
