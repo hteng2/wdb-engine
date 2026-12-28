@@ -1,0 +1,178 @@
+[
+ {
+  "json": null,
+  "pson_base64": "8A=="
+ },
+ {
+  "json": true,
+  "pson_base64": "8Q=="
+ },
+ {
+  "json": false,
+  "pson_base64": "8g=="
+ },
+ {
+  "json": 0,
+  "pson_base64": "AA=="
+ },
+ {
+  "json": 1,
+  "pson_base64": "Ag=="
+ },
+ {
+  "json": -1,
+  "pson_base64": "AQ=="
+ },
+ {
+  "json": 127,
+  "pson_base64": "+P4B"
+ },
+ {
+  "json": 128,
+  "pson_base64": "+IAC"
+ },
+ {
+  "json": 239,
+  "pson_base64": "+N4D"
+ },
+ {
+  "json": 240,
+  "pson_base64": "+OAD"
+ },
+ {
+  "json": -240,
+  "pson_base64": "+N8D"
+ },
+ {
+  "json": 100000,
+  "pson_base64": "+MCaDA=="
+ },
+ {
+  "json": -100000,
+  "pson_base64": "+L+aDA=="
+ },
+ {
+  "json": 1.5,
+  "pson_base64": "+gAAwD8="
+ },
+ {
+  "json": 0.1,
+  "pson_base64": "+5qZmZmZmbk/"
+ },
+ {
+  "json": 0,
+  "pson_base64": "AA=="
+ },
+ {
+  "json": 3.141592653589793,
+  "pson_base64": "+xgtRFT7IQlA"
+ },
+ {
+  "json": "",
+  "pson_base64": "9Q=="
+ },
+ {
+  "json": "hello",
+  "pson_base64": "/AVoZWxsbw=="
+ },
+ {
+  "json": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "pson_base64": "/KwCeHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4"
+ },
+ {
+  "json": "unicode: é中文",
+  "pson_base64": "/BF1bmljb2RlOiDDqeS4reaWhw=="
+ },
+ {
+  "json": [],
+  "pson_base64": "9A=="
+ },
+ {
+  "json": [
+   1,
+   2,
+   3
+  ],
+  "pson_base64": "9wMCBAY="
+ },
+ {
+  "json": [
+   null,
+   true,
+   false,
+   "a",
+   1.25
+  ],
+  "pson_base64": "9wXw8fL+D/oAAKA/"
+ },
+ {
+  "json": {},
+  "pson_base64": "8w=="
+ },
+ {
+  "json": {
+   "a": 1
+  },
+  "pson_base64": "9gH+DwI="
+ },
+ {
+  "json": {
+   "discs": [
+    null,
+    {
+     "x": 1.5,
+     "y": -2.25,
+     "xv": 0.1,
+     "yv": 0,
+     "sx": 1,
+     "sy": 2,
+     "sxv": 0.5,
+     "syv": 0,
+     "a": 0,
+     "av": 0,
+     "a1a": 1000,
+     "team": 1,
+     "a1": false,
+     "lhid": -1,
+     "lht": 0,
+     "ds": 0,
+     "da": 270,
+     "vt": 0
+    }
+   ],
+   "seed": 42,
+   "fte": -1,
+   "ftu": 90,
+   "players": [
+    {
+     "id": 1,
+     "team": 1
+    }
+   ],
+   "scores": [
+    0,
+    0
+   ],
+   "lscr": -1,
+   "rl": 0,
+   "projectiles": [],
+   "rc": 0,
+   "name": "name",
+   "longString": "hello world hello world hello world",
+   "nested": {
+    "a": {
+     "b": {
+      "c": [
+       1,
+       2,
+       {
+        "d": "d"
+       }
+      ]
+     }
+    }
+   }
+  },
+  "pson_base64": "9g38BWRpc2Nz9wLw9hL8AXj6AADAP/wBefoAABDA/AJ4dvuamZmZmZm5P/wCeXYA/AJzeAL8AnN5BPwDc3h2+gAAAD/8A3N5dgD+DwD+HwD8A2ExYfjQD/wEdGVhbQL8AmEx8vwEbGhpZAH8A2xodAD8AmRzAPwCZGH4nAT8AnZ0APwEc2VlZFT8A2Z0ZQH8A2Z0dbT8B3BsYXllcnP3AfYC/AJpZAL8BHRlYW0C/AZzY29yZXP3AgAA/ARsc2NyAfwCcmwA/Atwcm9qZWN0aWxlc/T8AnJjAPwEbmFtZfwEbmFtZfwKbG9uZ1N0cmluZ/wjaGVsbG8gd29ybGQgaGVsbG8gd29ybGQgaGVsbG8gd29ybGT8Bm5lc3RlZPYB/g/2AfwBYvYB/g73AwIE9gH+J/4n"
+ }
+]

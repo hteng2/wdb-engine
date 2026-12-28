@@ -1,0 +1,6718 @@
+{
+ "players": [
+  {
+   "id": 0,
+   "team": 2
+  },
+  {
+   "id": 1,
+   "team": 3
+  },
+  {
+   "id": 2,
+   "team": 2
+  },
+  {
+   "id": 3,
+   "team": 3
+  }
+ ],
+ "seed": 42,
+ "inputs": [
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   2,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   2,
+   null,
+   null
+  ],
+  [
+   6,
+   16,
+   null,
+   null
+  ],
+  [
+   6,
+   16,
+   null,
+   null
+  ],
+  [
+   6,
+   16,
+   null,
+   null
+  ],
+  [
+   6,
+   16,
+   null,
+   null
+  ],
+  [
+   6,
+   16,
+   null,
+   null
+  ],
+  [
+   6,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   16,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   2,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   17,
+   1,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ]
+ ],
+ "frames": {
+  "10": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 110,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "20": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 100,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "30": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 90,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "40": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 80,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "50": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 70,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "60": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 60,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "70": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 50,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "80": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 40,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "90": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 30,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "100": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 20,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "110": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 10,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "120": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 0,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "122": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.94024434824435,
+     "y": 22.727272727272727,
+     "xv": 0.9346031746031745,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.485698893698894,
+     "y": 22.727272727272727,
+     "xv": 0.9346031746031745,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "123": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 56.00005895141895,
+     "y": 22.727272727272727,
+     "xv": 1.7944380952380954,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.545513496873497,
+     "y": 22.727272727272727,
+     "xv": 1.7944380952380954,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "130": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 57.05002941642287,
+     "y": 22.727272727272727,
+     "xv": 6.166495819382449,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 11.595483961877422,
+     "y": 22.727272727272727,
+     "xv": 6.166495819382449,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "140": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 59.74823304046537,
+     "y": 22.727272727272727,
+     "xv": 9.28643391539306,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 14.293687585919916,
+     "y": 22.727272727272727,
+     "xv": 9.28643391539306,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "150": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 63.12289465137213,
+     "y": 22.727272727272727,
+     "xv": 10.641699002192533,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 17.668349196826675,
+     "y": 22.727272727272727,
+     "xv": 10.641699002192533,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "160": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 65.36363636363636,
+     "y": 21.366074908992925,
+     "xv": 0,
+     "yv": -6.607779328435028,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 21.336856346994647,
+     "y": 22.727272727272727,
+     "xv": 11.230410508310614,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "170": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 65.36363636363636,
+     "y": 18.57219318333944,
+     "xv": 0,
+     "yv": -9.478122376764789,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 25.133006606742796,
+     "y": 22.727272727272727,
+     "xv": 11.486139989436916,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "180": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 65.36363636363636,
+     "y": 15.155970109770825,
+     "xv": 0,
+     "yv": -10.724966256620306,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 28.984603559553776,
+     "y": 22.727272727272727,
+     "xv": 11.59722592344278,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "190": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [
+    {
+     "i": "footKick",
+     "f": 6,
+     "v": 1
+    }
+   ],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 37.10505231248485,
+    "y": 22.727272727272727,
+    "xv": 22.598019919999995,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 65.36363636363636,
+     "y": 11.469409140081904,
+     "xv": 0,
+     "yv": -11.26658084224894,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 32.286641084240465,
+     "y": 22.727272727272727,
+     "xv": 7.046707052969573,
+     "yv": 0,
+     "team": 3,
+     "kickReady": false
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "200": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 43.85691315713085,
+    "y": 22.727272727272727,
+    "xv": 18.46422756613509,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 64.41079789084051,
+     "y": 9.026614327859017,
+     "xv": -4.62544552990452,
+     "yv": -4.8940726364501055,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 33.81449231730475,
+     "y": 22.727272727272727,
+     "xv": 3.0610081841062198,
+     "yv": 0,
+     "team": 3,
+     "kickReady": false
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "201": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 44.46007792429126,
+    "y": 22.727272727272727,
+    "xv": 18.094943014812387,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 64.2471434871827,
+     "y": 8.876529433674547,
+     "xv": -4.909632109734381,
+     "yv": -4.502546825534098,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 33.90836323495067,
+     "y": 22.727272727272727,
+     "xv": 2.8161275293777224,
+     "yv": 0,
+     "team": 3,
+     "kickReady": false
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "210": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 49.37367504917988,
+    "y": 22.727272727272727,
+    "xv": 15.086618244472414,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 62.45508068288308,
+     "y": 7.965492465392009,
+     "xv": -6.634685663735355,
+     "yv": -2.125928647405739,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 34.47817325271921,
+     "y": 22.727272727272727,
+     "xv": 1.3296666134597888,
+     "yv": 0,
+     "team": 3,
+     "kickReady": false
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "220": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 53.88127117324663,
+    "y": 22.727272727272727,
+    "xv": 12.326865515451948,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 60.06372453138504,
+     "y": 7.504553379812063,
+     "xv": -7.507476379634216,
+     "yv": -0.9234788589363166,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 34.7664685883516,
+     "y": 22.727272727272727,
+     "xv": 0.5775918248535696,
+     "yv": 0,
+     "team": 3,
+     "kickReady": false
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "221": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 54.28394878008473,
+    "y": 22.727272727272727,
+    "xv": 12.080328205142909,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 59.81168784833552,
+     "y": 7.476233361471349,
+     "xv": -7.561100491485701,
+     "yv": -0.8496005502214113,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 34.78418140431378,
+     "y": 22.727272727272727,
+     "xv": 0.5313844788652841,
+     "yv": 0,
+     "team": 3,
+     "kickReady": false
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "230": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 57.564305390653274,
+    "y": 22.727272727272727,
+    "xv": 10.07194660683563,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 57.48313185260279,
+     "y": 7.3043267629357365,
+     "xv": -7.886606589574257,
+     "yv": -0.4011485540415503,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 34.89170075355683,
+     "y": 22.727272727272727,
+     "xv": 0.25089921997034914,
+     "yv": 0,
+     "team": 3,
+     "kickReady": false
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "231": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 57.89332231314324,
+    "y": 22.727272727272727,
+    "xv": 9.870507674698917,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 57.21946850978177,
+     "y": 7.292024873945129,
+     "xv": -7.90990028463054,
+     "yv": -0.3690566697182263,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 34.868241557149155,
+     "y": 22.727272727272727,
+     "xv": -0.7037758922304533,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "240": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 60.573612496532604,
+    "y": 22.727272727272727,
+    "xv": 8.22951368486869,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 54.82033701125091,
+     "y": 7.2173506323364025,
+     "xv": -8.05129637541959,
+     "yv": -0.17425430030415426,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 33.58490234193962,
+     "y": 22.727272727272727,
+     "xv": -6.498791604106193,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "250": {
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": -1,
+   "ball": {
+    "x": 63.03243550032008,
+    "y": 22.727272727272727,
+    "xv": 6.7241118458151385,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 52.121834499566575,
+     "y": 7.179569205411006,
+     "xv": -8.122835716919365,
+     "yv": -0.07569405615094218,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 30.814651090456977,
+     "y": 22.727272727272727,
+     "xv": -9.430779367664236,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "260": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": 3,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": 83,
+   "ftu": -1,
+   "ball": {
+    "x": 65.04147291366436,
+    "y": 22.727272727272727,
+    "xv": 5.4940889396859784,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 49.40782098816259,
+     "y": 7.163157389770518,
+     "xv": -8.153911580889629,
+     "yv": -0.0328806240453246,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 29.690569836699936,
+     "y": 22.727272727272727,
+     "xv": 1.6285906386860787,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "270": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": 3,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": 73,
+   "ftu": -1,
+   "ball": {
+    "x": 66.68300275212768,
+    "y": 22.727272727272727,
+    "xv": 4.489070671239047,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 46.68706967756692,
+     "y": 7.156028286543444,
+     "xv": -8.167410577403334,
+     "yv": -0.014282963452956949,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 30.829689828529588,
+     "y": 22.727272727272727,
+     "xv": 0.6887193004417147,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "280": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": 3,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": 63,
+   "ftu": -1,
+   "ball": {
+    "x": 68.02425214483057,
+    "y": 22.727272727272727,
+    "xv": 3.6678975736658526,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 43.9633915447955,
+     "y": 7.152931486412634,
+     "xv": -8.17327438563249,
+     "yv": -0.006204354416062603,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 30.45852336068839,
+     "y": 22.727272727272727,
+     "xv": 1.6569796513317978,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "290": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": 3,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": 53,
+   "ftu": -1,
+   "ball": {
+    "x": 69.12015055086255,
+    "y": 22.727272727272727,
+    "xv": 2.9969393658911803,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 41.23844203426337,
+     "y": 7.151586272190773,
+     "xv": -8.17582155622502,
+     "yv": -0.002695099924249002,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 30.472291978777072,
+     "y": 22.727272727272727,
+     "xv": 1.6210615171874003,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "300": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": 3,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": 43,
+   "ftu": -1,
+   "ball": {
+    "x": 70.01557933754268,
+    "y": 22.727272727272727,
+    "xv": 2.4487176597604914,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 38.512940251911026,
+     "y": 7.15100192666434,
+     "xv": -8.176928017721353,
+     "yv": -0.0011707202900727524,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 30.47827290750541,
+     "y": 22.727272727272727,
+     "xv": 1.6054590944178186,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "310": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": 3,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": 33,
+   "ftu": -1,
+   "ball": {
+    "x": 70.74720984964331,
+    "y": 22.727272727272727,
+    "xv": 2.000780611535609,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 35.7871985690564,
+     "y": 7.150748093714378,
+     "xv": -8.177408651820404,
+     "yv": -0.0005085473771329452,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 30.480870953890534,
+     "y": 22.727272727272727,
+     "xv": 1.598681582108796,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "320": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": 3,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": 23,
+   "ftu": -1,
+   "ball": {
+    "x": 71.34500524576994,
+    "y": 22.727272727272727,
+    "xv": 1.6347834302335824,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 33.06135267619342,
+     "y": 7.150637831611613,
+     "xv": -8.17761743372374,
+     "yv": -0.0002209071090522627,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 30.481999515243768,
+     "y": 22.727272727272727,
+     "xv": 1.5957375090133983,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "330": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": 3,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": 13,
+   "ftu": -1,
+   "ball": {
+    "x": 71.83344760802757,
+    "y": 22.727272727272727,
+    "xv": 1.3357370859942053,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 30.335461515705994,
+     "y": 7.1505899350272335,
+     "xv": -8.177708126171996,
+     "yv": -0.00009595949762822375,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 30.482489749265497,
+     "y": 22.727272727272727,
+     "xv": 1.594458637652367,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "340": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": 3,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": 3,
+   "ftu": -1,
+   "ball": {
+    "x": 72.2325405799602,
+    "y": 22.727272727272727,
+    "xv": 1.091394450117078,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 27.609550691485158,
+     "y": 7.1505691293039835,
+     "xv": -8.177747521924404,
+     "yv": -0.000041683697842800426,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 30.482702701264405,
+     "y": 22.727272727272727,
+     "xv": 1.5939031106986976,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "350": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 114,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "360": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 104,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "370": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 94,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "380": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 84,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "390": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 74,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "400": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 64,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "410": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 54,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "420": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 44,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "430": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 34,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "440": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 24,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "450": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 14,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  },
+  "460": {
+   "scores": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "goalHeight": 13,
+   "borderThickness": 5,
+   "borderThicknessXInner": 25,
+   "borderThicknessYInner": 70,
+   "ppm": 11,
+   "lscr": -1,
+   "seed": 42,
+   "ni": false,
+   "sts": [],
+   "players": [
+    {
+     "id": 0,
+     "team": 2
+    },
+    {
+     "id": 1,
+     "team": 3
+    },
+    {
+     "id": 2,
+     "team": 2
+    },
+    {
+     "id": 3,
+     "team": 3
+    }
+   ],
+   "fte": -1,
+   "ftu": 4,
+   "ball": {
+    "x": 33.18181818181818,
+    "y": 22.727272727272727,
+    "xv": 0,
+    "yv": 0
+   },
+   "discs": [
+    {
+     "x": 55.90909090909091,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 22.727272727272727,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    },
+    {
+     "x": 55.90909090909091,
+     "y": 30,
+     "xv": 0,
+     "yv": 0,
+     "team": 2,
+     "kickReady": true
+    },
+    {
+     "x": 10.454545454545455,
+     "y": 15.454545454545455,
+     "xv": 0,
+     "yv": 0,
+     "team": 3,
+     "kickReady": true
+    }
+   ]
+  }
+ }
+}

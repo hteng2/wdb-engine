@@ -1,0 +1,158 @@
+{
+    "v": 15,
+    "m": { "n": "dyn", "a": "native" },
+    "s": { "re": false, "nc": false, "pq": 1, "gd": 25, "fl": false },
+    "physics": {
+        "ppm": 12,
+        "shapes": [
+            {
+                "type": "bx",
+                "w": 1200,
+                "h": 24,
+                "c": [0, 200],
+                "a": 0,
+                "sk": false
+            },
+            { "type": "bx", "w": 48, "h": 48, "c": [0, 0], "a": 0, "sk": false }
+        ],
+        "fixtures": [
+            {
+                "sh": 0,
+                "n": "Floor",
+                "fr": null,
+                "fp": null,
+                "re": null,
+                "de": null,
+                "f": 4079166,
+                "d": false,
+                "np": false,
+                "ng": false,
+                "ig": false
+            },
+            {
+                "sh": 1,
+                "n": "Dyn",
+                "fr": null,
+                "fp": null,
+                "re": null,
+                "de": null,
+                "f": 16711680,
+                "d": false,
+                "np": false,
+                "ng": false,
+                "ig": false
+            }
+        ],
+        "bodies": [
+            {
+                "p": [0, 0],
+                "a": 0,
+                "lv": [0, 0],
+                "av": 0,
+                "fx": [0],
+                "cf": { "x": 0, "y": 0, "w": true, "ct": 0 },
+                "fz": {
+                    "on": false,
+                    "x": 0,
+                    "y": 0,
+                    "d": true,
+                    "p": true,
+                    "a": true,
+                    "t": 0,
+                    "cf": 0
+                },
+                "s": {
+                    "type": "s",
+                    "n": "Floor",
+                    "fric": 0.3,
+                    "re": 0.3,
+                    "de": 0.3,
+                    "ld": 0,
+                    "ad": 0,
+                    "fr": false,
+                    "bu": false,
+                    "f_p": true,
+                    "f_1": true,
+                    "f_2": true,
+                    "f_3": true,
+                    "f_4": true,
+                    "f_c": 1
+                }
+            },
+            {
+                "p": [-100, -100],
+                "a": 0.3,
+                "lv": [120, 0],
+                "av": 0,
+                "fx": [1],
+                "cf": { "x": 0, "y": 0, "w": true, "ct": 0 },
+                "fz": {
+                    "on": false,
+                    "x": 0,
+                    "y": 0,
+                    "d": true,
+                    "p": true,
+                    "a": true,
+                    "t": 0,
+                    "cf": 0
+                },
+                "s": {
+                    "type": "d",
+                    "n": "A",
+                    "fric": 0.3,
+                    "re": 0.3,
+                    "de": 0.3,
+                    "ld": 0,
+                    "ad": 0,
+                    "fr": false,
+                    "bu": false,
+                    "f_p": true,
+                    "f_1": true,
+                    "f_2": true,
+                    "f_3": true,
+                    "f_4": true,
+                    "f_c": 1
+                }
+            },
+            {
+                "p": [60, -150],
+                "a": -0.2,
+                "lv": [-120, 0],
+                "av": 0,
+                "fx": [1],
+                "cf": { "x": 0, "y": 0, "w": true, "ct": 0 },
+                "fz": {
+                    "on": false,
+                    "x": 0,
+                    "y": 0,
+                    "d": true,
+                    "p": true,
+                    "a": true,
+                    "t": 0,
+                    "cf": 0
+                },
+                "s": {
+                    "type": "d",
+                    "n": "B",
+                    "fric": 0.3,
+                    "re": 0.3,
+                    "de": 0.3,
+                    "ld": 0,
+                    "ad": 0,
+                    "fr": false,
+                    "bu": false,
+                    "f_p": true,
+                    "f_1": true,
+                    "f_2": true,
+                    "f_3": true,
+                    "f_4": true,
+                    "f_c": 1
+                }
+            }
+        ],
+        "bro": [0, 1, 2],
+        "joints": []
+    },
+    "spawns": [],
+    "capZones": []
+}

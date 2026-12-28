@@ -1,0 +1,790 @@
+{
+  "v": 15,
+  "m": {
+    "n": "dyn3",
+    "a": "native"
+  },
+  "s": {
+    "re": false,
+    "nc": false,
+    "pq": 1,
+    "gd": 25,
+    "fl": false
+  },
+  "physics": {
+    "ppm": 12,
+    "shapes": [
+      {
+        "type": "bx",
+        "w": 1200,
+        "h": 24,
+        "c": [
+          0,
+          200
+        ],
+        "a": 0,
+        "sk": false
+      },
+      {
+        "type": "bx",
+        "w": 24,
+        "h": 500,
+        "c": [
+          -300,
+          0
+        ],
+        "a": 0,
+        "sk": false
+      },
+      {
+        "type": "bx",
+        "w": 24,
+        "h": 500,
+        "c": [
+          300,
+          0
+        ],
+        "a": 0,
+        "sk": false
+      },
+      {
+        "type": "bx",
+        "w": 300,
+        "h": 24,
+        "c": [
+          0,
+          0
+        ],
+        "a": 0.5,
+        "sk": false
+      },
+      {
+        "type": "bx",
+        "w": 36,
+        "h": 36,
+        "c": [
+          0,
+          0
+        ],
+        "a": 0,
+        "sk": false
+      },
+      {
+        "type": "bx",
+        "w": 48,
+        "h": 24,
+        "c": [
+          0,
+          0
+        ],
+        "a": 0,
+        "sk": false
+      },
+      {
+        "type": "ci",
+        "r": 18,
+        "c": [
+          0,
+          0
+        ],
+        "sk": false
+      },
+      {
+        "type": "po",
+        "s": 1,
+        "a": 0,
+        "c": [
+          0,
+          0
+        ],
+        "v": [
+          [
+            -24,
+            -20
+          ],
+          [
+            24,
+            -20
+          ],
+          [
+            0,
+            24
+          ]
+        ]
+      },
+      {
+        "type": "ci",
+        "r": 12,
+        "c": [
+          0,
+          0
+        ],
+        "sk": false
+      },
+      {
+        "type": "bx",
+        "w": 1200,
+        "h": 24,
+        "c": [
+          0,
+          -255
+        ],
+        "a": 0,
+        "sk": false
+      }
+    ],
+    "fixtures": [
+      {
+        "sh": 0,
+        "n": "Floor",
+        "fr": 0.3,
+        "fp": null,
+        "re": 0.2,
+        "de": 0.3,
+        "f": 4079166,
+        "d": false,
+        "np": false,
+        "ng": false,
+        "ig": false
+      },
+      {
+        "sh": 1,
+        "n": "LWall",
+        "fr": 0.3,
+        "fp": null,
+        "re": 0.2,
+        "de": 0.3,
+        "f": 4079166,
+        "d": false,
+        "np": false,
+        "ng": false,
+        "ig": false
+      },
+      {
+        "sh": 2,
+        "n": "RWall",
+        "fr": 0.3,
+        "fp": null,
+        "re": 0.2,
+        "de": 0.3,
+        "f": 4079166,
+        "d": false,
+        "np": false,
+        "ng": false,
+        "ig": false
+      },
+      {
+        "sh": 3,
+        "n": "Ramp",
+        "fr": 0.2,
+        "fp": null,
+        "re": 0.4,
+        "de": 0.3,
+        "f": 16776960,
+        "d": false,
+        "np": false,
+        "ng": false,
+        "ig": false
+      },
+      {
+        "sh": 4,
+        "n": "BoxA",
+        "fr": 0.3,
+        "fp": null,
+        "re": 0.35,
+        "de": 0.3,
+        "f": 16711680,
+        "d": false,
+        "np": false,
+        "ng": false,
+        "ig": false
+      },
+      {
+        "sh": 5,
+        "n": "BoxB",
+        "fr": 0.25,
+        "fp": null,
+        "re": 0.5,
+        "de": 0.35,
+        "f": 65280,
+        "d": false,
+        "np": false,
+        "ng": false,
+        "ig": false
+      },
+      {
+        "sh": 6,
+        "n": "BallC",
+        "fr": 0.4,
+        "fp": null,
+        "re": 0.6,
+        "de": 0.3,
+        "f": 255,
+        "d": false,
+        "np": false,
+        "ng": false,
+        "ig": false
+      },
+      {
+        "sh": 7,
+        "n": "TriD",
+        "fr": 0.2,
+        "fp": null,
+        "re": 0.45,
+        "de": 0.4,
+        "f": 16711935,
+        "d": false,
+        "np": false,
+        "ng": false,
+        "ig": false
+      },
+      {
+        "sh": 8,
+        "n": "BallE",
+        "fr": 0.35,
+        "fp": null,
+        "re": 0.55,
+        "de": 0.3,
+        "f": 16744448,
+        "d": false,
+        "np": false,
+        "ng": false,
+        "ig": false
+      },
+      {
+        "sh": 9,
+        "n": "Ceiling",
+        "fr": 0.3,
+        "fp": null,
+        "re": 0.2,
+        "de": 0.3,
+        "f": 4079166,
+        "d": false,
+        "np": false,
+        "ng": false,
+        "ig": false
+      }
+    ],
+    "bodies": [
+      {
+        "p": [
+          0,
+          0
+        ],
+        "a": 0,
+        "lv": [
+          0,
+          0
+        ],
+        "av": 0,
+        "fx": [
+          0
+        ],
+        "cf": {
+          "x": 0,
+          "y": 0,
+          "w": true,
+          "ct": 0
+        },
+        "fz": {
+          "on": false,
+          "x": 0,
+          "y": 0,
+          "d": true,
+          "p": true,
+          "a": true,
+          "t": 0,
+          "cf": 0
+        },
+        "s": {
+          "type": "s",
+          "n": "Floor",
+          "fric": 0.3,
+          "fricp": false,
+          "re": 0.2,
+          "de": 0.3,
+          "ld": 0,
+          "ad": 0,
+          "fr": false,
+          "bu": false,
+          "f_p": true,
+          "f_1": true,
+          "f_2": true,
+          "f_3": true,
+          "f_4": true,
+          "f_c": 1
+        }
+      },
+      {
+        "p": [
+          0,
+          0
+        ],
+        "a": 0,
+        "lv": [
+          0,
+          0
+        ],
+        "av": 0,
+        "fx": [
+          1
+        ],
+        "cf": {
+          "x": 0,
+          "y": 0,
+          "w": true,
+          "ct": 0
+        },
+        "fz": {
+          "on": false,
+          "x": 0,
+          "y": 0,
+          "d": true,
+          "p": true,
+          "a": true,
+          "t": 0,
+          "cf": 0
+        },
+        "s": {
+          "type": "s",
+          "n": "LWall",
+          "fric": 0.3,
+          "fricp": false,
+          "re": 0.2,
+          "de": 0.3,
+          "ld": 0,
+          "ad": 0,
+          "fr": false,
+          "bu": false,
+          "f_p": true,
+          "f_1": true,
+          "f_2": true,
+          "f_3": true,
+          "f_4": true,
+          "f_c": 1
+        }
+      },
+      {
+        "p": [
+          0,
+          0
+        ],
+        "a": 0,
+        "lv": [
+          0,
+          0
+        ],
+        "av": 0,
+        "fx": [
+          2
+        ],
+        "cf": {
+          "x": 0,
+          "y": 0,
+          "w": true,
+          "ct": 0
+        },
+        "fz": {
+          "on": false,
+          "x": 0,
+          "y": 0,
+          "d": true,
+          "p": true,
+          "a": true,
+          "t": 0,
+          "cf": 0
+        },
+        "s": {
+          "type": "s",
+          "n": "RWall",
+          "fric": 0.3,
+          "fricp": false,
+          "re": 0.2,
+          "de": 0.3,
+          "ld": 0,
+          "ad": 0,
+          "fr": false,
+          "bu": false,
+          "f_p": true,
+          "f_1": true,
+          "f_2": true,
+          "f_3": true,
+          "f_4": true,
+          "f_c": 1
+        }
+      },
+      {
+        "p": [
+          -100,
+          40
+        ],
+        "a": 0,
+        "lv": [
+          0,
+          0
+        ],
+        "av": 0,
+        "fx": [
+          3
+        ],
+        "cf": {
+          "x": 0,
+          "y": 0,
+          "w": true,
+          "ct": 0
+        },
+        "fz": {
+          "on": false,
+          "x": 0,
+          "y": 0,
+          "d": true,
+          "p": true,
+          "a": true,
+          "t": 0,
+          "cf": 0
+        },
+        "s": {
+          "type": "s",
+          "n": "Ramp",
+          "fric": 0.2,
+          "fricp": false,
+          "re": 0.4,
+          "de": 0.3,
+          "ld": 0,
+          "ad": 0,
+          "fr": false,
+          "bu": false,
+          "f_p": true,
+          "f_1": true,
+          "f_2": true,
+          "f_3": true,
+          "f_4": true,
+          "f_c": 1
+        }
+      },
+      {
+        "p": [
+          -120,
+          -160
+        ],
+        "a": 0.4,
+        "lv": [
+          40,
+          -20
+        ],
+        "av": 2,
+        "fx": [
+          4
+        ],
+        "cf": {
+          "x": 0,
+          "y": 0,
+          "w": true,
+          "ct": 0
+        },
+        "fz": {
+          "on": false,
+          "x": 0,
+          "y": 0,
+          "d": true,
+          "p": true,
+          "a": true,
+          "t": 0,
+          "cf": 0
+        },
+        "s": {
+          "type": "d",
+          "n": "BoxA",
+          "fric": 0.3,
+          "fricp": false,
+          "re": 0.35,
+          "de": 0.3,
+          "ld": 0,
+          "ad": 0,
+          "fr": false,
+          "bu": false,
+          "f_p": true,
+          "f_1": true,
+          "f_2": true,
+          "f_3": true,
+          "f_4": true,
+          "f_c": 1
+        }
+      },
+      {
+        "p": [
+          100,
+          -200
+        ],
+        "a": -0.7,
+        "lv": [
+          -60,
+          10
+        ],
+        "av": -3,
+        "fx": [
+          5
+        ],
+        "cf": {
+          "x": 0,
+          "y": 0,
+          "w": true,
+          "ct": 0
+        },
+        "fz": {
+          "on": false,
+          "x": 0,
+          "y": 0,
+          "d": true,
+          "p": true,
+          "a": true,
+          "t": 0,
+          "cf": 0
+        },
+        "s": {
+          "type": "d",
+          "n": "BoxB",
+          "fric": 0.25,
+          "fricp": false,
+          "re": 0.5,
+          "de": 0.35,
+          "ld": 0,
+          "ad": 0,
+          "fr": false,
+          "bu": false,
+          "f_p": true,
+          "f_1": true,
+          "f_2": true,
+          "f_3": true,
+          "f_4": true,
+          "f_c": 1
+        }
+      },
+      {
+        "p": [
+          -20,
+          -120
+        ],
+        "a": 0.1,
+        "lv": [
+          20,
+          0
+        ],
+        "av": 0,
+        "fx": [
+          6
+        ],
+        "cf": {
+          "x": 0,
+          "y": 0,
+          "w": true,
+          "ct": 0
+        },
+        "fz": {
+          "on": false,
+          "x": 0,
+          "y": 0,
+          "d": true,
+          "p": true,
+          "a": true,
+          "t": 0,
+          "cf": 0
+        },
+        "s": {
+          "type": "d",
+          "n": "BallC",
+          "fric": 0.4,
+          "fricp": false,
+          "re": 0.6,
+          "de": 0.3,
+          "ld": 0,
+          "ad": 0,
+          "fr": false,
+          "bu": false,
+          "f_p": true,
+          "f_1": true,
+          "f_2": true,
+          "f_3": true,
+          "f_4": true,
+          "f_c": 1
+        }
+      },
+      {
+        "p": [
+          60,
+          -150
+        ],
+        "a": 0.2,
+        "lv": [
+          -10,
+          40
+        ],
+        "av": 4,
+        "fx": [
+          7
+        ],
+        "cf": {
+          "x": 0,
+          "y": 0,
+          "w": true,
+          "ct": 0
+        },
+        "fz": {
+          "on": false,
+          "x": 0,
+          "y": 0,
+          "d": true,
+          "p": true,
+          "a": true,
+          "t": 0,
+          "cf": 0
+        },
+        "s": {
+          "type": "d",
+          "n": "TriD",
+          "fric": 0.2,
+          "fricp": false,
+          "re": 0.45,
+          "de": 0.4,
+          "ld": 0,
+          "ad": 0,
+          "fr": false,
+          "bu": false,
+          "f_p": true,
+          "f_1": true,
+          "f_2": true,
+          "f_3": true,
+          "f_4": true,
+          "f_c": 1
+        }
+      },
+      {
+        "p": [
+          20,
+          -100
+        ],
+        "a": 0,
+        "lv": [
+          -30,
+          60
+        ],
+        "av": 0,
+        "fx": [
+          8
+        ],
+        "cf": {
+          "x": 0,
+          "y": 0,
+          "w": true,
+          "ct": 0
+        },
+        "fz": {
+          "on": false,
+          "x": 0,
+          "y": 0,
+          "d": true,
+          "p": true,
+          "a": true,
+          "t": 0,
+          "cf": 0
+        },
+        "s": {
+          "type": "d",
+          "n": "BallE",
+          "fric": 0.35,
+          "fricp": false,
+          "re": 0.55,
+          "de": 0.3,
+          "ld": 0,
+          "ad": 0,
+          "fr": false,
+          "bu": false,
+          "f_p": true,
+          "f_1": true,
+          "f_2": true,
+          "f_3": true,
+          "f_4": true,
+          "f_c": 1
+        }
+      },
+      {
+        "p": [
+          0,
+          0
+        ],
+        "a": 0,
+        "lv": [
+          0,
+          0
+        ],
+        "av": 0,
+        "fx": [
+          9
+        ],
+        "cf": {
+          "x": 0,
+          "y": 0,
+          "w": true,
+          "ct": 0
+        },
+        "fz": {
+          "on": false,
+          "x": 0,
+          "y": 0,
+          "d": true,
+          "p": true,
+          "a": true,
+          "t": 0,
+          "cf": 0
+        },
+        "s": {
+          "type": "s",
+          "n": "Ceiling",
+          "fric": 0.3,
+          "fricp": false,
+          "re": 0.2,
+          "de": 0.3,
+          "ld": 0,
+          "ad": 0,
+          "fr": false,
+          "bu": false,
+          "f_p": true,
+          "f_1": true,
+          "f_2": true,
+          "f_3": true,
+          "f_4": true,
+          "f_c": 1
+        }
+      }
+    ],
+    "bro": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "joints": []
+  },
+  "spawns": [
+    {
+      "x": 0,
+      "y": -200,
+      "xv": 0,
+      "yv": 0,
+      "priority": 10,
+      "r": true,
+      "f": false,
+      "b": false,
+      "gr": false,
+      "ye": false,
+      "n": "Spawn"
+    }
+  ],
+  "capZones": []
+}

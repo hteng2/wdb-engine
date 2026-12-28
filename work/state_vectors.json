@@ -1,0 +1,67 @@
+[
+ {
+  "name": "docs_out5",
+  "state": "jWCW9ahaqG6GsGbWmycybYaVyafa7GAqc0bXagWWe0agouIGdtGhSKWavaAGefSlIWqacsOcamIjdyjBcFqKukaGe4IUCdirGa1anYcAUrkFguaALYATYgFUoJ8xcFaALCYu4ARsQBiAVkL0+li42ChcAG64AMIAhjAAilwmcFSa3gAuERRRJvoIhFyi0IK0FDBUUaBFXGakOlB4AKJWWgAWHvFFUAB2aABWHgDM+qSsSAAiXFNJagDOqGgAnlwAZs6LoPQc3ivVZr59EJFRSIKNOVz63YTje4SzR9EeMIMo42vYJgizmoRUAJKCKCtJBmLQAVzArQw0AAjBCPGYMpo2BAuCg4ABLCwgVFQYhYuLxOxcQitCyMJhEklwHQMWjAFa4RpIbqtfJccZo4bODzhejc-TOCgrAVQQRCkj-C76PpIcKoriDKCwijhPaw8KM6Kg3AzdK4UHAACOmjQVDiAA9Ruw0d1ZVMALyOoA",
+  "json": {
+   "discs": [],
+   "discDeaths": [],
+   "physics": {
+    "shapes": [],
+    "fixtures": [],
+    "bodies": [],
+    "bro": [],
+    "joints": [],
+    "ppm": 12
+   },
+   "capZones": [],
+   "seed": 462,
+   "fte": -1,
+   "ftu": 60,
+   "players": [
+    {
+     "id": 0,
+     "team": 1
+    },
+    {
+     "id": 1,
+     "team": 1
+    },
+    {
+     "id": 2,
+     "team": 1
+    }
+   ],
+   "scores": [
+    0,
+    0,
+    0
+   ],
+   "lscr": -1,
+   "ms": {
+    "re": false,
+    "nc": false,
+    "pq": 1,
+    "gd": 25,
+    "fl": false
+   },
+   "mm": {
+    "a": "left paren",
+    "n": "Unnamed",
+    "dbv": 2,
+    "dbid": -1,
+    "authid": -1,
+    "date": "",
+    "rxid": 0,
+    "rxn": "",
+    "rxa": "",
+    "rxdb": 1,
+    "cr": [],
+    "pub": false,
+    "mo": ""
+   },
+   "rl": 0,
+   "projectiles": [],
+   "rc": 0
+  }
+ }
+]

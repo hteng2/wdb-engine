@@ -1,0 +1,5 @@
+/target/
+bonk2_session.json
+*.swp
+*~
+.DS_Store
