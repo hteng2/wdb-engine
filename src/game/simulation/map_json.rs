@@ -1,3 +1,4 @@
+use super::state::PhysicsState;
 use crate::game::map::*;
 use serde_json::{json, Value};
 
@@ -380,6 +381,21 @@ fn joint_to_json(j: &Joint, bodies_norm: &[(f64, f64, f64)], ppm: f64) -> Option
     }
     Some(Value::Object(obj))
 }
+/// Cached normalized physics JSON shared by round resets.
+pub fn normalized_physics_arc(tree: &MapFile) -> std::sync::Arc<Value> {
+    tree.cached_normalized_physics
+        .get_or_init(|| std::sync::Arc::new(normalized_physics(tree).0))
+        .clone()
+}
+
+/// Cached typed physics state parsed from the normalized map physics.
+pub(super) fn reset_physics_state(tree: &MapFile) -> &PhysicsState {
+    tree.cached_reset_physics.get_or_init(|| {
+        let physics = normalized_physics_arc(tree);
+        PhysicsState::from_value(&physics)
+    })
+}
+
 pub fn normalized_physics(tree: &MapFile) -> (Value, Vec<Value>) {
     let raw_ppm = tree.physics.ppm;
     let ppm = if (2.0..=300.0).contains(&raw_ppm) {

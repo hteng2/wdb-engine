@@ -1258,6 +1258,7 @@ struct Scratch {
     used: Vec<bool>,
     joint_used: Vec<bool>,
     contacts_buf: Vec<Contact>,
+    live_contacts: Vec<Contact>,
     dynamic_island: Vec<usize>,
     pairs: Vec<(usize, usize)>,
     // Body fixture-buffer pool (deterministic reuse order).
@@ -1295,8 +1296,8 @@ impl Scratch {
 enum LiveContact {
     /// Index into the per-step saved contact list (avoids cloning contacts).
     Saved(usize),
-    /// A contact created/updated during TOI.
-    Owned(Contact),
+    /// Index into the per-step TOI contact buffer.
+    Owned(usize),
 }
 
 struct ContactRecord {

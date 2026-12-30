@@ -3081,6 +3081,7 @@ impl World {
         let mut scratch = std::mem::take(&mut self.scratch).expect("scratch");
         let mut saved_contacts = std::mem::take(&mut scratch.saved_contacts);
         std::mem::swap(&mut saved_contacts, &mut self.solver_contacts);
+        scratch.live_contacts.clear();
         // Reset per-contact TOI state for this step. Touching contacts stay in
         // the world contact list across TOI loops; later loops' islands can
         // include contacts solved/updated earlier.
@@ -3340,6 +3341,7 @@ impl World {
         let mut scratch = std::mem::take(&mut self.scratch).expect("scratch");
         let mut saved_contacts = std::mem::take(&mut scratch.saved_contacts);
         std::mem::swap(&mut saved_contacts, &mut self.solver_contacts);
+        scratch.live_contacts.clear();
         for r in &mut self.contact_records {
             r.touching = false;
             r.live = None;
@@ -3507,7 +3509,9 @@ impl World {
         // Live touching contacts: contacts that were touching at the start
         // of SolveTOI (cached flag from Collide), contacts carried over from
         // earlier TOI loops, plus the freshly updated min contact.
-        self.contact_records[ridx].live = Some(LiveContact::Owned(min_contact));
+        let live_idx = scratch.live_contacts.len();
+        scratch.live_contacts.push(min_contact);
+        self.contact_records[ridx].live = Some(LiveContact::Owned(live_idx));
         scratch.live.clear();
         for idx in (0..self.contact_records.len()).rev() {
             if self.contact_records[idx].live.is_some() {
@@ -3517,15 +3521,21 @@ impl World {
 
         Scratch::reset_adj(&mut scratch.contact_adj_toi, n);
         for (idx, &ridx) in scratch.live.iter().enumerate() {
-            let c = match self.contact_records[ridx].live.as_ref().unwrap() {
-                LiveContact::Saved(i) => &saved_contacts[*i],
-                LiveContact::Owned(c) => c,
+            let (ca, cb) = match self.contact_records[ridx].live.as_ref().unwrap() {
+                LiveContact::Saved(i) => {
+                    let c = &saved_contacts[*i];
+                    (c.a, c.b)
+                }
+                LiveContact::Owned(i) => {
+                    let c = &scratch.live_contacts[*i];
+                    (c.a, c.b)
+                }
             };
-            if c.a < n {
-                scratch.contact_adj_toi[c.a].push(idx);
+            if ca < n {
+                scratch.contact_adj_toi[ca].push(idx);
             }
-            if c.b < n && c.b != c.a {
-                scratch.contact_adj_toi[c.b].push(idx);
+            if cb < n && cb != ca {
+                scratch.contact_adj_toi[cb].push(idx);
             }
         }
         Scratch::reset_adj(&mut scratch.joint_adj_toi, n);
@@ -3572,7 +3582,7 @@ impl World {
                 let (ca, cb) = {
                     let c = match self.contact_records[ridx].live.as_ref().unwrap() {
                         LiveContact::Saved(i) => &saved_contacts[*i],
-                        LiveContact::Owned(c) => c,
+                        LiveContact::Owned(i) => &scratch.live_contacts[*i],
                     };
                     (c.a, c.b)
                 };
@@ -3615,7 +3625,7 @@ impl World {
         for &ridx in &scratch.island_contacts {
             let base = match self.contact_records[ridx].live.as_ref().unwrap() {
                 LiveContact::Saved(i) => &saved_contacts[*i],
-                LiveContact::Owned(c) => c,
+                LiveContact::Owned(i) => &scratch.live_contacts[*i],
             };
             if let Some(c) = self.rebuild_contact(base) {
                 scratch.contacts_buf.push(c);

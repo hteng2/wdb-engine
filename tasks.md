@@ -73,10 +73,21 @@ each task; report benchmarked performance every 5th task.
       → below 1.5% (residual `build_islands_into` split into new task 17).
     - Parity: full `cargo test` + `work/check_replays.sh` (all 21 replays match).
 
+- [x] **7. Reduce allocator churn and state copies.**
+    - Cached normalized map physics JSON (`Arc<Value>`) and typed reset physics
+      state on `MapFile`; `Simulation` round resets now build a lightweight
+      reset state without map physics JSON and materialize the physics payload
+      lazily only when `to_value` is called.
+    - Replaced `LiveContact::Owned(Contact)` (embedded ~full `Contact`) with an
+      index into a reusable scratch contact buffer, shrinking `ContactRecord`
+      and removing large per-tick record copies.
+    - 20-iteration stat run: instructions 15.350B → 14.944B (**−2.6%**); cycles
+      5.1835B → 5.1043B (**−1.5%**). `memmove` 2.55% → 1.68%; reset
+      IndexMap/serde clone cost mostly gone.
+    - Parity: full `cargo test` + `work/check_replays.sh` (all 21 replays match).
+
 ## Open tasks
 
-- [ ] **7. Reduce allocator churn and state copies.** `memmove` ~2.4%,
-      malloc/free ~2%, remaining state/world copies.
 - [x] **8. Optimize dynamic-tree rebuild/insertion (broadphase).** - Specialized `DynamicTree::insert_leaf` with const-generic margin
       tracking and a rebuild-only wrapper (no per-leaf allocate_node branch);
       reused a single GJK simplex across TOI root-find evaluations. - Instructions: 8.311B → 8.258B (**−0.6%**); cycles noisy/neutral. - Parity: full `cargo test` + 200-tick 2v2 JS long-parity pass. - Remaining broadphase cost: `insert_leaf` ~6.3%, `rebuild` ~5.0%;
@@ -117,17 +128,17 @@ each task; report benchmarked performance every 5th task.
 - [ ] **17. Optimize island building.** `build_islands_into` ~2.3%; reduce
       adjacency/vector-push overhead while preserving expansion order.
 
-## Latest profile snapshot (after task 10)
+## Latest profile snapshot (after task 7)
 
-- 20-iteration stat run: 5.1835B cycles, 15.350B instructions (task 6 baseline:
+- 20-iteration stat run: 5.1043B cycles, 14.944B instructions (task 6 baseline:
   5.2295B / 15.629B); cycles fluctuate, prefer instructions and relative
   symbol shares.
-- Top symbols: `step_typed` 11.76%, `solve_contact_position` 6.31%,
-  `insert_leaf::<false,true>` 6.25%, `rebuild` 5.27%, `detect_contacts` 5.22%,
-  `solve_joint_position` 4.65%, `synchronize_body` 4.34%, `compute_toi_pair`
-  4.32%, `__sincos_fma` 3.87%, `find_new_contacts` 3.86%, `step_with_begin`
-  closure 3.20%, `distance_gjk` 2.81%, `build_islands_into` 2.40%, `memmove`
-  2.33%, `solve_contact_velocity` 1.98%
+- Top symbols: `step_typed` 12.59%, `solve_contact_position` 6.72%,
+  `insert_leaf::<false,true>` 6.61%, `detect_contacts` 5.41%, `rebuild` 5.25%,
+  `solve_joint_position` 4.62%, `compute_toi_pair` 4.39%, `synchronize_body`
+  4.30%, `find_new_contacts` 4.17%, `__sincos_fma` 3.91%, `step_with_begin`
+  closure 3.21%, `distance_gjk` 2.77%, `build_islands_into` 2.16%, `memmove`
+  1.68%, `solve_contact_velocity` 1.87%
 
 ## Validation checklist per task
 

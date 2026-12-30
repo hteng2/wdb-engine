@@ -363,6 +363,66 @@ impl Default for PhysicsState {
     }
 }
 
+impl PhysicsState {
+    pub fn from_value(physics_val: &Value) -> Self {
+        let empty = Value::Null;
+        let bodies = physics_val
+            .get("bodies")
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .map(|b| {
+                        if !b.is_object() {
+                            return None;
+                        }
+                        Some(BodyState {
+                            p: pair_from_value(b.get("p"), V2::default()),
+                            a: vf(b, "a"),
+                            lv: pair_from_value(b.get("lv"), V2::default()),
+                            av: vf(b, "av"),
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let joints = physics_val
+            .get("joints")
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .map(|j| {
+                        if !j.is_object() {
+                            return None;
+                        }
+                        let def = j.get("d").unwrap_or(&empty);
+                        Some(JointState {
+                            pms: vf(j, "pms"),
+                            ms: vf(def, "ms"),
+                            cs: vi(j, "cs"),
+                            break_force: vf(def, "bf"),
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let ppm = physics_val
+            .get("ppm")
+            .and_then(Value::as_f64)
+            .unwrap_or(15.0);
+        let fixtures_len = physics_val
+            .get("fixtures")
+            .and_then(Value::as_array)
+            .map(|a| a.len())
+            .unwrap_or(0);
+        Self {
+            bodies,
+            joints,
+            ppm,
+            fixtures_len,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct SimState {
     pub ms_present: bool,
@@ -415,6 +475,15 @@ fn pair_from_value(v: Option<&Value>, default: V2) -> V2 {
 
 impl SimState {
     pub fn from_value(state: &Value) -> Self {
+        let empty = Value::Null;
+        let physics_val = state.get("physics").unwrap_or(&empty);
+        let physics = PhysicsState::from_value(physics_val);
+        Self::from_value_with_physics(state, physics)
+    }
+
+    /// Parse a state while supplying already-compiled physics state (used by
+    /// round resets that skip rebuilding the map physics JSON).
+    pub fn from_value_with_physics(state: &Value, physics: PhysicsState) -> Self {
         let empty = Value::Null;
         let ms_val = state.get("ms").unwrap_or(&empty);
         let ms_present = state.get("ms").is_some();
@@ -586,57 +655,6 @@ impl SimState {
             .map(|arr| arr.iter().map(Num::from_json).collect())
             .unwrap_or_default();
 
-        let physics_val = state.get("physics").unwrap_or(&empty);
-        let bodies = physics_val
-            .get("bodies")
-            .and_then(Value::as_array)
-            .map(|arr| {
-                arr.iter()
-                    .map(|b| {
-                        if !b.is_object() {
-                            return None;
-                        }
-                        Some(BodyState {
-                            p: pair_from_value(b.get("p"), V2::default()),
-                            a: vf(b, "a"),
-                            lv: pair_from_value(b.get("lv"), V2::default()),
-                            av: vf(b, "av"),
-                        })
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let joints = physics_val
-            .get("joints")
-            .and_then(Value::as_array)
-            .map(|arr| {
-                arr.iter()
-                    .map(|j| {
-                        if !j.is_object() {
-                            return None;
-                        }
-                        let def = j.get("d").unwrap_or(&empty);
-                        Some(JointState {
-                            pms: vf(j, "pms"),
-                            ms: vf(def, "ms"),
-                            cs: vi(j, "cs"),
-                            break_force: vf(def, "bf"),
-                        })
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-
-        let ppm = physics_val
-            .get("ppm")
-            .and_then(Value::as_f64)
-            .unwrap_or(15.0);
-        let fixtures_len = physics_val
-            .get("fixtures")
-            .and_then(Value::as_array)
-            .map(|a| a.len())
-            .unwrap_or(0);
-
         let rc_present = state.get("rc").is_some();
         let rc = state.get("rc").and_then(Num::from_json);
 
@@ -659,12 +677,7 @@ impl SimState {
             projectiles,
             players,
             scores,
-            physics: PhysicsState {
-                bodies,
-                joints,
-                ppm,
-                fixtures_len,
-            },
+            physics,
         }
     }
 

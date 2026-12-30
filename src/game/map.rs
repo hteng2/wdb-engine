@@ -53,6 +53,10 @@ pub struct MapFile {
     /// copies them verbatim (without filling in missing keys).
     pub raw_meta: serde_json::Value,
     pub raw_settings: serde_json::Value,
+    /// Lazily cached normalized map physics JSON (round-reset template).
+    pub(crate) cached_normalized_physics: std::sync::OnceLock<std::sync::Arc<serde_json::Value>>,
+    /// Lazily cached typed physics state for round resets.
+    pub(crate) cached_reset_physics: std::sync::OnceLock<crate::game::simulation::PhysicsState>,
 }
 
 #[derive(Deserialize, Default)]
@@ -90,6 +94,8 @@ impl<'de> Deserialize<'de> for MapFile {
             cap_zones: f.cap_zones,
             raw_meta: raw_m,
             raw_settings: raw_s,
+            cached_normalized_physics: std::sync::OnceLock::new(),
+            cached_reset_physics: std::sync::OnceLock::new(),
         })
     }
 }

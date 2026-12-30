@@ -70,8 +70,32 @@ pub fn create_new_state(
     s7q: bool,
     o1f: bool,
 ) -> Value {
-    let (physics, _) = normalized_physics(map);
-    let ppm = physics.get("ppm").and_then(Value::as_f64).unwrap_or(15.0);
+    let mut state = create_new_state_core(players, map, seed_in, safe_ids, gs, s7q, o1f);
+    if let Value::Object(obj) = &mut state {
+        let physics = super::map_json::normalized_physics_arc(map);
+        obj.insert("physics".to_string(), (*physics).clone());
+    }
+    state
+}
+
+/// Build a `createNewState` result without the map physics payload (the
+/// `physics` key is a placeholder). Used by resets that only need the dynamic
+/// fields and a lazily materialized map physics template.
+pub(super) fn create_new_state_core(
+    players: &Value,
+    map: &MapFile,
+    seed_in: i64,
+    safe_ids: Option<&[usize]>,
+    gs: &Value,
+    s7q: bool,
+    o1f: bool,
+) -> Value {
+    let raw_ppm = map.physics.ppm;
+    let ppm = if (2.0..=300.0).contains(&raw_ppm) {
+        raw_ppm
+    } else {
+        15.0
+    };
     let tea = vb(gs, "tea");
     let mo = gs
         .get("mo")
@@ -215,11 +239,7 @@ pub fn create_new_state(
     // capZones
     let mut cap_zones: Vec<Value> = Vec::new();
     let mut seen: Vec<i32> = Vec::new();
-    let fixture_count = physics
-        .get("fixtures")
-        .and_then(Value::as_array)
-        .map(|a| a.len())
-        .unwrap_or(0);
+    let fixture_count = map.physics.fixtures.len();
     for cz in &map.cap_zones {
         if seen.contains(&cz.fixture) {
             continue;
@@ -273,7 +293,7 @@ pub fn create_new_state(
     json!({
         "discs": discs,
         "discDeaths": [],
-        "physics": physics,
+        "physics": Value::Null,
         "capZones": cap_zones,
         "seed": seed,
         "fte": -1,

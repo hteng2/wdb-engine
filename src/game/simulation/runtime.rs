@@ -20,9 +20,9 @@ pub(super) fn ensure_cache_from_value(cache: &mut StepCache, map: &MapFile, stat
     );
 }
 
-pub(super) fn build_reset_state(reset: &RoundReset, map: &MapFile, gs: &Value) -> Value {
+fn build_reset_state_core(reset: &RoundReset, map: &MapFile, gs: &Value) -> Value {
     let players_value = players_to_value(&reset.players);
-    let mut new_state = create_new_state(
+    let mut new_state = super::init::create_new_state_core(
         &players_value,
         map,
         reset.seed,
@@ -39,12 +39,25 @@ pub(super) fn build_reset_state(reset: &RoundReset, map: &MapFile, gs: &Value) -
     new_state
 }
 
+pub(super) fn build_reset_state(reset: &RoundReset, map: &MapFile, gs: &Value) -> Value {
+    let mut new_state = build_reset_state_core(reset, map, gs);
+    if let Value::Object(obj) = &mut new_state {
+        let physics = super::map_json::normalized_physics_arc(map);
+        obj.insert("physics".to_string(), (*physics).clone());
+    }
+    new_state
+}
+
 /// Persistent typed simulation. The JSON template is only used when
 /// serializing (`to_value`) or resetting a round.
 enum Fresh {
     NotFresh,
     Initial,
-    Value(Value),
+    /// Round-reset state without the map physics payload materialized yet.
+    Reset {
+        state: Value,
+        physics: std::sync::Arc<Value>,
+    },
 }
 
 pub struct Simulation {
@@ -104,9 +117,13 @@ impl Simulation {
                 self.fresh = Fresh::NotFresh;
             }
             StepOutcome::Reset(reset) => {
-                let new_state = build_reset_state(&reset, map, &self.game_settings);
-                self.state = SimState::from_value(&new_state);
-                self.fresh = Fresh::Value(new_state);
+                let light = build_reset_state_core(&reset, map, &self.game_settings);
+                let physics = super::map_json::reset_physics_state(map).clone();
+                self.state = SimState::from_value_with_physics(&light, physics);
+                self.fresh = Fresh::Reset {
+                    state: light,
+                    physics: super::map_json::normalized_physics_arc(map),
+                };
             }
         }
     }
@@ -114,7 +131,13 @@ impl Simulation {
     pub fn to_value(&self) -> Value {
         match &self.fresh {
             Fresh::Initial => self.template.clone(),
-            Fresh::Value(v) => v.clone(),
+            Fresh::Reset { state, physics } => {
+                let mut out = state.clone();
+                if let Value::Object(obj) = &mut out {
+                    obj.insert("physics".to_string(), (**physics).clone());
+                }
+                out
+            }
             Fresh::NotFresh => self.state.to_value(&self.template, &self.cache),
         }
     }
