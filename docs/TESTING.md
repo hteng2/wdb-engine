@@ -114,6 +114,5 @@ Caveats:
 
 - Bodies are indexed by their position in `state.physics.bodies[]`; after a round
   change the same index may refer to a different body.
-- In **Football** mode the engine is `PhysicsEngine`, whose state has no map-body
-  data (fixed arena + ball + discs only), so the panel reports "no map physics".
+
 - Static bodies never move; only dynamic/kinematic ones change.

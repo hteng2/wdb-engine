@@ -7,6 +7,9 @@ algorithms.
 - `ref/` — the reference JavaScript modules used by the harnesses
   (`Box2DModuleGJMod.js`, `SafeTrig.js`, and PSON/LZString/ByteBuffer for
   `pson_tool.js`).
+- `check_replays.sh` — runs `replay_bench` on every unique replay in
+  `replays/` and fails if the exact engine and generic reference port differ on
+  any frame (ignoring top-level `mm` map metadata). Run after every task.
 - `ref_physics.js`, `check_physics_parity.js` — per-mode physics/rules parity
   against the reference Box2D engine (`cargo build --bin bonk-game` first).
 - `ref_joints.js`, `check_joints_parity.js`, `joint_maps/` — joint-type parity
@@ -43,5 +46,10 @@ algorithms.
 - `bench_js.js` — pure engine performance comparison: runs the reference JS
   `GameState` createNewState/step from `better-bonk-client/builds/alpha2.test.js`
   in Node on the WDB map with no players and reports ticks/second (same
-  workload as `bonk-bench`; usage: `node work/bench_js.js [--ticks N]`).
+  workload as `bonk-bench`; usage:
+  `node work/bench_js.js [--ticks N] [--warmup-ticks N] [--warmup-passes N]`).
+  It runs 5,000 untimed warmup ticks by default (state is reset before timing)
+  because V8's first pass is ~1.5-1.7x slower while tiering up. For short
+  replay-like workloads, use e.g. `--warmup-passes 5` or 5-10 full warmup
+  passes before measuring steady-state throughput.
 - `demystify/` — protocol/map-format notes from the DemystifyBonk reference.

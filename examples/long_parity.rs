@@ -18,7 +18,6 @@ fn find_wdb_map() -> Result<PathBuf, String> {
     let candidates = [
         Path::new("../wdb-experiments/WDB.json").to_path_buf(),
         Path::new("wdb-experiments/WDB.json").to_path_buf(),
-        Path::new("maps/WDB.json").to_path_buf(),
     ];
     for p in candidates {
         if p.exists() {
@@ -111,6 +110,8 @@ fn main() {
     let mut blue = 0usize;
     let mut red = 0usize;
     let mut action_seed = 1u32;
+    let mut mode = String::from("b");
+    let mut hold_grapple = false;
     let mut i = 0usize;
     while i < raw_args.len() {
         match raw_args[i].as_str() {
@@ -137,6 +138,13 @@ fn main() {
             "--map" => {
                 i += 1;
                 map_override = Some(PathBuf::from(raw_args.get(i).expect("--map value")));
+            }
+            "--mode" => {
+                i += 1;
+                mode = raw_args.get(i).expect("--mode value").to_string();
+            }
+            "--hold-grapple" => {
+                hold_grapple = true;
             }
             a if a.starts_with("--") => panic!("unknown argument: {a}"),
             a => checkpoint_path = PathBuf::from(a),
@@ -165,7 +173,7 @@ fn main() {
     let has_players = blue + red > 0;
     let gs = json!({
         "map": "", "gt": 2, "wl": 3, "q": false, "tl": false,
-        "tea": has_players, "ga": "b", "mo": "b", "bal": []
+        "tea": has_players, "ga": "b", "mo": mode, "bal": []
     });
     let mut players = Vec::with_capacity(blue + red);
     for p in 0..blue {
@@ -205,7 +213,11 @@ fn main() {
         }
         for tick in 1..=max_tick {
             for (p, slot) in inputs.iter_mut().enumerate() {
-                *slot = Some(SimInput::from_bits(action_bits(action_seed, tick, p)));
+                let mut input = SimInput::from_bits(action_bits(action_seed, tick, p));
+                if hold_grapple {
+                    input.action2 = true;
+                }
+                *slot = Some(input);
             }
             sim.step(&inputs, &map);
             if sim.has_new_death() {

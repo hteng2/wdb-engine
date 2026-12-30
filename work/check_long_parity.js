@@ -127,6 +127,8 @@ function main() {
     let red = 0;
     let actionSeed = 1;
     let mapPath = null;
+    let mode = "b";
+    let holdGrapple = false;
     let outPath = path.join(__dirname, "js_checkpoints.txt");
     for (let i = 0; i < args.length; i++) {
         const a = args[i];
@@ -138,9 +140,11 @@ function main() {
             actionSeed = parseInt(args[++i], 10) >>> 0;
         else if (a === "--out") outPath = args[++i];
         else if (a === "--map") mapPath = args[++i];
+        else if (a === "--mode") mode = args[++i];
+        else if (a === "--hold-grapple") holdGrapple = true;
         else if (a === "--help" || a === "-h") {
             console.log(
-                "Usage: node work/check_long_parity.js [--ticks N] [--interval N] [--out FILE] [--map FILE] [--blue N] [--red N] [--action-seed S]",
+                "Usage: node work/check_long_parity.js [--ticks N] [--interval N] [--out FILE] [--map FILE] [--blue N] [--red N] [--action-seed S] [--mode MODE] [--hold-grapple]",
             );
             return;
         } else {
@@ -181,7 +185,7 @@ function main() {
         tl: false,
         tea: hasPlayers,
         ga: "b",
-        mo: "b",
+        mo: mode,
         bal: [],
     };
     const game = new GameState();
@@ -216,7 +220,7 @@ function main() {
                     up: (bits & 4) !== 0,
                     down: (bits & 8) !== 0,
                     action: (bits & 16) !== 0,
-                    action2: (bits & 32) !== 0,
+                    action2: holdGrapple ? true : (bits & 32) !== 0,
                 };
             }
         }

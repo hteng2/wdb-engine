@@ -1,7 +1,21 @@
 use super::*;
 
 pub fn fixture_test_point(f: &Fixture, pos: V2, angle: f64, p: V2) -> bool {
-    let local = (p - pos).rotated(-angle);
+    fixture_test_point_rot(f, pos, Rot::from_angle(-angle), p)
+}
+
+/// `fixture_test_point` using a precomputed rotation.
+pub fn fixture_test_point_trig(f: &Fixture, pos: V2, trig: Trig, p: V2) -> bool {
+    let neg = Rot {
+        c: trig.ncos,
+        s: trig.nsin,
+    };
+    fixture_test_point_rot(f, pos, neg, p)
+}
+
+#[inline]
+fn fixture_test_point_rot(f: &Fixture, pos: V2, neg: Rot, p: V2) -> bool {
+    let local = neg.rot(p - pos);
     match f.shape.as_ref() {
         LocalShape::Circle { c, r } => (local - *c).len_sq() <= r * r,
         _ => {
@@ -477,8 +491,8 @@ pub(super) fn distance_gjk(
     pos_b: V2,
     rot_b: Rot,
     cache: &mut SimplexCache,
+    simplex: &mut Simplex,
 ) -> f64 {
-    let mut simplex = Simplex::new();
     simplex.read_cache(cache, proxy_a, pos_a, rot_a, proxy_b, pos_b, rot_b);
     let k_max_iters = 20;
     let mut save_a = [0usize; 3];
@@ -666,13 +680,96 @@ impl SeparationFunction {
     }
 }
 
-pub(super) fn sweep_transform(c0: V2, a0: f64, c: V2, a: f64, alpha: f64, lc: V2) -> (V2, Rot) {
+/// Same as `sweep_transform`, but reuses a precomputed rotation when the
+/// interpolated angle is bit-identical to the cached one (fixed-rotation
+/// sweeps). Falls back to `Rot::from_angle` otherwise so results stay identical.
+#[inline]
+fn sweep_transform_cached(
+    c0: V2,
+    a0: f64,
+    c: V2,
+    a: f64,
+    alpha: f64,
+    lc: V2,
+    cached: Option<Rot>,
+) -> (V2, Rot) {
     let center = c0 * (1.0 - alpha) + c * alpha;
     let angle = a0 * (1.0 - alpha) + a * alpha;
-    let rot = Rot::from_angle(angle);
+    let rot = match cached {
+        Some(r) if angle.to_bits() == a0.to_bits() => r,
+        _ => Rot::from_angle(angle),
+    };
     (center - rot.rot(lc), rot)
 }
 
+/// Sweep transform with an optional fixed-rotation lock (fast engine). When
+/// `LOCK` is set and a cached rotation is present, the sweep does not rotate,
+/// so the rotation is reused for every interpolated alpha instead of
+/// recomputing trig from the (bit-noisy) interpolated angle.
+#[inline(always)]
+fn sweep_transform_step<const LOCK: bool>(
+    c0: V2,
+    a0: f64,
+    c: V2,
+    a: f64,
+    alpha: f64,
+    lc: V2,
+    cached: Option<Rot>,
+) -> (V2, Rot) {
+    if LOCK {
+        if let Some(r) = cached {
+            let center = c0 * (1.0 - alpha) + c * alpha;
+            return (center - r.rot(lc), r);
+        }
+    }
+    sweep_transform_cached(c0, a0, c, a, alpha, lc, cached)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::*;
+    use super::*;
+
+    #[test]
+    fn direct_toi_foot_vs_floor() {
+        let foot = Fixture {
+            shape: std::sync::Arc::new(LocalShape::new_box(
+                V2::new(1.0, 0.0),
+                V2::new(0.3, 0.2),
+                0.0,
+            )),
+            ..Fixture::default()
+        };
+        let floor = Fixture {
+            shape: std::sync::Arc::new(LocalShape::new_box(
+                V2::new(0.0, 0.0),
+                V2::new(200.0, 1.0),
+                0.0,
+            )),
+            ..Fixture::default()
+        };
+        let pa = DistanceProxy::from_fixture(&foot);
+        let pb = DistanceProxy::from_fixture(&floor);
+        let r = time_of_impact_exact(
+            &pa,
+            V2::new(0.129303984, -0.000878650),
+            0.669659305,
+            V2::new(0.161197977, -0.016201268),
+            0.734797994,
+            V2::default(),
+            &pb,
+            V2::new(0.0, 2.0),
+            0.0,
+            V2::new(0.0, 2.0),
+            0.0,
+            V2::default(),
+            LINEAR_SLOP,
+        );
+        assert!((r - 0.7141379698473088).abs() < 1e-12, "TOI {}", r);
+    }
+}
+
+#[cfg(test)]
 pub(super) fn time_of_impact_exact(
     proxy_a: &DistanceProxy<'_>,
     a_c0: V2,
@@ -688,12 +785,48 @@ pub(super) fn time_of_impact_exact(
     b_lc: V2,
     tolerance: f64,
 ) -> f64 {
+    time_of_impact_with_rot::<false>(
+        proxy_a, a_c0, a_a0, a_c, a_a, a_lc, proxy_b, b_c0, b_a0, b_c, b_a, b_lc, tolerance, None,
+        None,
+    )
+}
+
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn time_of_impact_with_rot<const LOCK: bool>(
+    proxy_a: &DistanceProxy<'_>,
+    a_c0: V2,
+    a_a0: f64,
+    a_c: V2,
+    a_a: f64,
+    a_lc: V2,
+    proxy_b: &DistanceProxy<'_>,
+    b_c0: V2,
+    b_a0: f64,
+    b_c: V2,
+    b_a: f64,
+    b_lc: V2,
+    tolerance: f64,
+    a_rot0_hint: Option<Rot>,
+    b_rot0_hint: Option<Rot>,
+) -> f64 {
     let radius = proxy_a.radius + proxy_b.radius;
+    let cached_rot_a = if LOCK || a_a0.to_bits() == a_a.to_bits() {
+        Some(a_rot0_hint.unwrap_or_else(|| Rot::from_angle(a_a0)))
+    } else {
+        None
+    };
+    let cached_rot_b = if LOCK || b_a0.to_bits() == b_a.to_bits() {
+        Some(b_rot0_hint.unwrap_or_else(|| Rot::from_angle(b_a0)))
+    } else {
+        None
+    };
     let mut alpha = 0.0;
     let k_max_iterations = 1000;
     let mut iter = 0usize;
     let mut target = 0.0;
     let mut cache = SimplexCache::default();
+    let mut simplex = Simplex::new();
     let mut fcn = SeparationFunction {
         stype: SEP_POINTS,
         axis: V2::default(),
@@ -701,10 +834,12 @@ pub(super) fn time_of_impact_exact(
     };
 
     loop {
-        let (ax, ra) = sweep_transform(a_c0, a_a0, a_c, a_a, alpha, a_lc);
-        let (bx, rb) = sweep_transform(b_c0, b_a0, b_c, b_a, alpha, b_lc);
+        let (ax, ra) =
+            sweep_transform_step::<LOCK>(a_c0, a_a0, a_c, a_a, alpha, a_lc, cached_rot_a);
+        let (bx, rb) =
+            sweep_transform_step::<LOCK>(b_c0, b_a0, b_c, b_a, alpha, b_lc, cached_rot_b);
 
-        let distance = distance_gjk(proxy_a, ax, ra, proxy_b, bx, rb, &mut cache);
+        let distance = distance_gjk(proxy_a, ax, ra, proxy_b, bx, rb, &mut cache, &mut simplex);
         if distance <= 0.0 {
             alpha = 1.0;
             break;
@@ -734,8 +869,10 @@ pub(super) fn time_of_impact_exact(
             let mut x1 = alpha;
             let mut x2 = 1.0;
             let mut f1 = separation;
-            let (bx2, rb2) = sweep_transform(b_c0, b_a0, b_c, b_a, x2, b_lc);
-            let (ax2, ra2) = sweep_transform(a_c0, a_a0, a_c, a_a, x2, a_lc);
+            let (bx2, rb2) =
+                sweep_transform_step::<LOCK>(b_c0, b_a0, b_c, b_a, x2, b_lc, cached_rot_b);
+            let (ax2, ra2) =
+                sweep_transform_step::<LOCK>(a_c0, a_a0, a_c, a_a, x2, a_lc, cached_rot_a);
             let mut f2 = fcn.evaluate(proxy_a, ax2, ra2, proxy_b, bx2, rb2);
             if f2 >= target {
                 alpha = 1.0;
@@ -748,8 +885,10 @@ pub(super) fn time_of_impact_exact(
                 } else {
                     0.5 * (x1 + x2)
                 };
-                let (axr, rar) = sweep_transform(a_c0, a_a0, a_c, a_a, x, a_lc);
-                let (bxr, rbr) = sweep_transform(b_c0, b_a0, b_c, b_a, x, b_lc);
+                let (axr, rar) =
+                    sweep_transform_step::<LOCK>(a_c0, a_a0, a_c, a_a, x, a_lc, cached_rot_a);
+                let (bxr, rbr) =
+                    sweep_transform_step::<LOCK>(b_c0, b_a0, b_c, b_a, x, b_lc, cached_rot_b);
                 let f = fcn.evaluate(proxy_a, axr, rar, proxy_b, bxr, rbr);
                 if (f - target).abs() < 0.025 * tolerance {
                     new_alpha = x;
@@ -783,9 +922,32 @@ pub(super) fn time_of_impact_exact(
 /// Box2D `b2TimeOfImpact`: returns the fraction of the remaining sweep at
 /// which the (core) separation reaches the TOI target, or 1.0 if no impact.
 pub(super) fn compute_toi_pair(a: &Body, fa: usize, b: &Body, fb: usize) -> f64 {
+    compute_toi_pair_impl::<false>(a, fa, b, fb)
+}
+
+/// Fast-engine variant of [`compute_toi_pair`]: lock the rotation for sweeps
+/// that do not rotate, avoiding per-alpha trig recomputation.
+pub(super) fn compute_toi_pair_fast(a: &Body, fa: usize, b: &Body, fb: usize) -> f64 {
+    compute_toi_pair_impl::<true>(a, fa, b, fb)
+}
+
+#[inline]
+fn compute_toi_pair_impl<const LOCK: bool>(a: &Body, fa: usize, b: &Body, fb: usize) -> f64 {
     let proxy_a = DistanceProxy::from_fixture(&a.fixtures[fa]);
     let proxy_b = DistanceProxy::from_fixture(&b.fixtures[fb]);
-    time_of_impact_exact(
+    // Reuse the body's cached trig when the sweep start matches its current
+    // angle; `Trig::from_angle` and `Rot::from_angle` compute the same bits.
+    let rot_hint = |body: &Body| -> Option<Rot> {
+        if body.sweep_angle0.to_bits() == body.angle.to_bits() {
+            Some(Rot {
+                c: body.trig.cos,
+                s: body.trig.sin,
+            })
+        } else {
+            None
+        }
+    };
+    time_of_impact_with_rot::<LOCK>(
         &proxy_a,
         a.sweep_pos0,
         a.sweep_angle0,
@@ -799,6 +961,8 @@ pub(super) fn compute_toi_pair(a: &Body, fa: usize, b: &Body, fb: usize) -> f64 
         b.sweep_end_angle,
         b.local_center,
         LINEAR_SLOP,
+        rot_hint(a),
+        rot_hint(b),
     )
 }
 pub(super) fn fixture_radius(f: &Fixture) -> f64 {
@@ -1204,7 +1368,8 @@ pub(super) fn world_manifold(
     pos_b: V2,
     t_b: Trig,
     r_b: f64,
-) -> (V2, SmallVec<[V2; 2]>) {
+    out: &mut [V2; 2],
+) -> (V2, usize) {
     // Reference `b2WorldManifold.Initialize` writes transforms inline as
     // `position.x + col1.x * v.x + col2.x * v.y` (JS left-to-right), unlike
     // `b2Math.MulX` / `b2PositionSolverManifold` which group the rotation.
@@ -1227,34 +1392,35 @@ pub(super) fn world_manifold(
             };
             let ca = pa + normal * r_a;
             let cb = pb - normal * r_b;
-            let mut points = SmallVec::new();
-            points.push((ca + cb) * 0.5);
-            (normal, points)
+            out[0] = (ca + cb) * 0.5;
+            (normal, 1)
         }
         ManifoldKind::FaceA => {
             let normal = t_a.rot(m.local_normal);
             let plane = xf_wm(pos_a, t_a, m.local_point);
-            let mut pts: SmallVec<[V2; 2]> = SmallVec::new();
+            let mut count = 0usize;
             for p in &m.points {
                 let clip = xf_wm(pos_b, t_b, p.local_point);
                 // JS: radiusA - (clipX-planeX)*normalX - (clipY-planeY)*normalY - radiusB
                 let off = r_a - (clip.x - plane.x) * normal.x - (clip.y - plane.y) * normal.y - r_b;
                 let s = 0.5 * off;
-                pts.push(V2::new(clip.x + s * normal.x, clip.y + s * normal.y));
+                out[count] = V2::new(clip.x + s * normal.x, clip.y + s * normal.y);
+                count += 1;
             }
-            (normal, pts)
+            (normal, count)
         }
         ManifoldKind::FaceB => {
             let nb = t_b.rot(m.local_normal);
             let plane = xf_wm(pos_b, t_b, m.local_point);
-            let mut pts: SmallVec<[V2; 2]> = SmallVec::new();
+            let mut count = 0usize;
             for p in &m.points {
                 let clip = xf_wm(pos_a, t_a, p.local_point);
                 let off = r_b - (clip.x - plane.x) * nb.x - (clip.y - plane.y) * nb.y - r_a;
                 let s = 0.5 * off;
-                pts.push(V2::new(clip.x + s * nb.x, clip.y + s * nb.y));
+                out[count] = V2::new(clip.x + s * nb.x, clip.y + s * nb.y);
+                count += 1;
             }
-            (-nb, pts)
+            (-nb, count)
         }
     }
 }
@@ -1271,7 +1437,8 @@ pub(super) fn position_manifold(
     t_a: Trig,
     pos_b: V2,
     t_b: Trig,
-) -> (V2, SmallVec<[(V2, f64); 2]>) {
+    out: &mut [(V2, f64); 2],
+) -> (V2, usize) {
     match kind {
         ManifoldKind::Circles => {
             let pa = xf_point_trig(pos_a, t_a, local_point);
@@ -1284,31 +1451,32 @@ pub(super) fn position_manifold(
                 V2::new(1.0, 0.0)
             };
             let sep = d.dot(normal) - radius;
-            let mut out = SmallVec::new();
-            out.push(((pa + pb) * 0.5, sep));
-            (normal, out)
+            out[0] = ((pa + pb) * 0.5, sep);
+            (normal, 1)
         }
         ManifoldKind::FaceA => {
             let normal = t_a.rot(local_normal);
             let plane = xf_point_trig(pos_a, t_a, local_point);
-            let mut out: SmallVec<[(V2, f64); 2]> = SmallVec::new();
+            let mut count = 0usize;
             for pt in points {
                 let clip = xf_point_trig(pos_b, t_b, pt.local_point);
                 let sep = (clip - plane).dot(normal) - radius;
-                out.push((clip, sep));
+                out[count] = (clip, sep);
+                count += 1;
             }
-            (normal, out)
+            (normal, count)
         }
         ManifoldKind::FaceB => {
             let nb = t_b.rot(local_normal);
             let plane = xf_point_trig(pos_b, t_b, local_point);
-            let mut out: SmallVec<[(V2, f64); 2]> = SmallVec::new();
+            let mut count = 0usize;
             for pt in points {
                 let clip = xf_point_trig(pos_a, t_a, pt.local_point);
                 let sep = (clip - plane).dot(nb) - radius;
-                out.push((clip, sep));
+                out[count] = (clip, sep);
+                count += 1;
             }
-            (-nb, out)
+            (-nb, count)
         }
     }
 }

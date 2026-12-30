@@ -56,6 +56,7 @@ pub struct Simulation {
     game_settings: Value,
     initial_state: SimState,
     fresh: Fresh,
+    fast_contacts: bool,
 }
 
 impl Simulation {
@@ -74,7 +75,18 @@ impl Simulation {
             game_settings: gs.clone(),
             initial_state: state,
             fresh: Fresh::Initial,
+            fast_contacts: false,
         }
+    }
+
+    /// Select the fast-engine broadphase (direct category AABB checks) instead
+    /// of the exact reference dynamic-tree broadphase.
+    pub fn set_fast_contacts(&mut self, fast: bool) {
+        self.fast_contacts = fast;
+    }
+
+    pub fn is_fast_contacts(&self) -> bool {
+        self.fast_contacts
     }
 
     /// Advance one tick using the settings/admin captured at construction.
@@ -86,6 +98,7 @@ impl Simulation {
             &self.settings,
             map,
             &mut self.cache,
+            self.fast_contacts,
         ) {
             StepOutcome::Done => {
                 self.fresh = Fresh::NotFresh;
@@ -118,5 +131,40 @@ impl Simulation {
     pub fn restart(&mut self) {
         self.state.reset_from(&self.initial_state);
         self.fresh = Fresh::Initial;
+    }
+}
+
+/// Separate fast-engine simulation handle. Uses the direct-detection broadphase
+/// path instead of the exact reference dynamic-tree broadphase; all other
+/// state/narrowphase/solver behavior is shared.
+pub struct FastSimulation {
+    inner: Simulation,
+}
+
+impl FastSimulation {
+    pub fn new(initial: &Value, map: &MapFile, gs: &Value, admin: &Value) -> Self {
+        let mut inner = Simulation::new(initial, map, gs, admin);
+        inner.set_fast_contacts(true);
+        Self { inner }
+    }
+
+    pub fn step(&mut self, inputs: &[Option<SimInput>], map: &MapFile) {
+        self.inner.step(inputs, map);
+    }
+
+    pub fn to_value(&self) -> Value {
+        self.inner.to_value()
+    }
+
+    pub fn has_new_death(&self) -> bool {
+        self.inner.has_new_death()
+    }
+
+    pub fn state(&self) -> &SimState {
+        self.inner.state()
+    }
+
+    pub fn restart(&mut self) {
+        self.inner.restart();
     }
 }

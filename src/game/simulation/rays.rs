@@ -16,6 +16,52 @@ pub(super) fn closest_on_segment(p: V2, a: V2, b: V2) -> V2 {
     a + ab * t
 }
 
+#[cfg(test)]
+mod tests {
+    use super::ray_fixture_fraction;
+    use crate::game::physics::{Fixture, LocalShape, Trig, V2};
+
+    #[test]
+    fn ray_fixture_fraction_hits_rotated_box() {
+        // Numeric regression from WDB: the dynamic floor box drifts a tiny
+        // angle; the down-ray from a resting disc must still hit its top face.
+        let f = Fixture {
+            shape: std::sync::Arc::new(LocalShape::new_box(
+                V2::new(15.625, 19.791666666666668),
+                V2::new(15.625, 1.0416666666666667),
+                0.0,
+            )),
+            ..Fixture::default()
+        };
+        let pos = V2::new(30.416666668594782, 20.83333333332951);
+        let ang = 0.0000667821542560417;
+        let p0 = V2::new(38.750003159992765, 38.5877890972345);
+        let p1 = V2::new(38.750003159992765, 39.7377890972345);
+        let hit = ray_fixture_fraction(&f, pos, Trig::from_angle(ang), p0, p1);
+        assert!(hit.is_some(), "ray missed slightly rotated floor");
+        assert!((hit.unwrap() - 0.86617).abs() < 1e-3, "t={:?}", hit);
+
+        // Rotated diamond hit from above.
+        let diamond = Fixture {
+            shape: std::sync::Arc::new(LocalShape::new_box(
+                V2::default(),
+                V2::new(1.0, 1.0),
+                std::f64::consts::FRAC_PI_4,
+            )),
+            ..Fixture::default()
+        };
+        let t = ray_fixture_fraction(
+            &diamond,
+            V2::default(),
+            Trig::from_angle(0.0),
+            V2::new(0.0, -3.0),
+            V2::new(0.0, 3.0),
+        );
+        assert!(t.is_some(), "ray missed rotated diamond");
+        assert!((t.unwrap() - 0.2643).abs() < 1e-3, "t={:?}", t);
+    }
+}
+
 pub(super) fn ray_circle_fraction(p0: V2, p1: V2, c: V2, r: f64) -> Option<f64> {
     let d = p1 - p0;
     let f = p0 - c;

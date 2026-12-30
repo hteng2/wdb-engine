@@ -3,7 +3,6 @@ name = "bonk-game"
 version = "0.1.0"
 edition = "2021"
 description = "Rust bonk game engine: rigid-body physics, map loading, and reference simulation"
-default-run = "bonk-bench"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -14,9 +13,28 @@ serde_json = { version = "1", default-features = false, features = [
 rustc-hash = "2.1"
 smallvec = "1"
 
-[[bin]]
-name = "bonk-bench"
-path = "src/bin/bonk_bench.rs"
+[[bench]]
+name = "bonk_bench"
+path = "benches/bonk_bench.rs"
+harness = false
+
+[[bench]]
+name = "replay_bench"
+path = "benches/replay_bench.rs"
+harness = false
+
+[[bench]]
+name = "replay_throughput"
+path = "benches/replay_throughput.rs"
+harness = false
+
+[[bench]]
+name = "fast_mismatch"
+path = "benches/fast_mismatch.rs"
+harness = false
 
 [profile.release]
+opt-level = 2
+
+[profile.bench]
 opt-level = 2

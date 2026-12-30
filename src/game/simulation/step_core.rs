@@ -1,6 +1,6 @@
 //! Typed simulation step operating directly on `SimState`.
 
-use super::cache::{CachedJoint, StepCache};
+use super::cache::{CachedJoint, LpjTrigCache, StepCache};
 use super::init::*;
 use super::rays::*;
 use super::state::*;
@@ -14,25 +14,30 @@ pub(super) fn step_typed(
     settings: &SimSettings,
     map: &MapFile,
     cache: &mut StepCache,
+    fast_contacts: bool,
 ) -> StepOutcome {
     cache.ensure_map(map);
 
+    let mut scratch_box = cache
+        .scratch
+        .take()
+        .unwrap_or_else(|| Box::<StepScratch>::default());
     let StepScratch {
-        mut map_bodies,
-        mut joint_handles,
-        mut engine_to_map,
-        mut cap_zone_marks,
-        mut discs,
-        mut arrow_bodies,
-        mut new_projectiles,
-        mut cap_zone_events,
-        mut team_goal_events,
-        mut swing_destroyed,
-        mut broken,
-        mut grapple_candidates,
-        mut cap_team_entries,
-        mut body_has_cap,
-    } = std::mem::take(&mut cache.scratch);
+        map_bodies,
+        joint_handles,
+        engine_to_map,
+        cap_zone_marks,
+        discs,
+        arrow_bodies,
+        new_projectiles,
+        cap_zone_events,
+        team_goal_events,
+        swing_destroyed,
+        broken,
+        grapple_candidates,
+        cap_team_entries,
+        body_has_cap,
+    } = &mut *scratch_box;
 
     let mode = settings.mode;
     let teams_enabled = settings.teams;
@@ -174,40 +179,38 @@ pub(super) fn step_typed(
     let mut reuse_map_bodies = cache.map_bodies_built
         && cache.map_cap_marks.as_slice() == cap_zone_marks.as_slice()
         && state.projectiles.iter().all(Option::is_none)
-        && cache.world.bodies.len() == 1 + live_disc_bodies + map_body_count;
+        && cache.world.as_deref().expect("world").bodies.len()
+            == 1 + live_disc_bodies + map_body_count;
     if reuse_map_bodies {
         let map_start = 1 + live_disc_bodies;
-        if !cache.world.bodies[map_start..]
+        if !cache.world.as_deref().expect("world").bodies[map_start..]
             .iter()
             .all(|b| b.grapple_target && !b.is_disc)
         {
             reuse_map_bodies = false;
         }
     }
-    if reuse_map_bodies {
-        for (bi, cached_body) in cache.bodies.iter().enumerate() {
-            let Some(cached_body) = cached_body else {
-                continue;
-            };
-            if cached_body.kind == BodyKind::Static {
-                let bs = state
-                    .physics
-                    .bodies
-                    .get(bi)
-                    .copied()
-                    .flatten()
-                    .unwrap_or_default();
-                if bs.p != cached_body.static_position || bs.a != cached_body.static_angle {
-                    reuse_map_bodies = false;
-                    break;
-                }
-            }
-        }
-    }
+
+    let reuse_disc_bodies = fast_contacts
+        && reuse_map_bodies
+        && mode != Mode::Vtol
+        && cache
+            .world
+            .as_deref()
+            .expect("world")
+            .bodies
+            .get(0)
+            .map_or(false, |b| b.kind == BodyKind::Static && !b.is_disc)
+        && cache.world.as_deref().expect("world").bodies[1..1 + live_disc_bodies]
+            .iter()
+            .all(|b| b.is_disc);
 
     // ---- Build the physics world from state ----
-    let mut world = std::mem::take(&mut cache.world);
-    if reuse_map_bodies {
+    let mut world = cache.world.take().expect("world");
+    world.fast_contacts = fast_contacts;
+    if reuse_disc_bodies {
+        world.reset_state_keep_bodies();
+    } else if reuse_map_bodies {
         world.reset_reuse_keeping_tail(map_body_count);
     } else {
         world.reset_reuse();
@@ -220,92 +223,153 @@ pub(super) fn step_typed(
         world.velocity_iterations = 15;
         world.position_iterations = 15;
     }
-    let ground_fixtures = world.take_fixture_vec();
-    let ground = world.add_body_in_place(move |body| {
-        body.kind = BodyKind::Static;
-        body.fixtures = FixtureList::Owned(ground_fixtures);
-        body.recompute_mass();
-    });
+    if fast_contacts {
+        world.velocity_iterations = 2;
+        world.position_iterations = 6;
+    }
+    let ground = if reuse_disc_bodies {
+        0
+    } else {
+        let ground_fixtures = world.take_fixture_vec();
+        world.add_body_in_place(move |body| {
+            body.kind = BodyKind::Static;
+            body.fixtures = FixtureList::Owned(ground_fixtures);
+            body.recompute_mass();
+        })
+    };
 
     // Disc bodies.
+    let mut disc_slot_cursor = 0usize;
     for i in 0..discs.len() {
-        let Some(disc) = discs[i].clone() else {
+        let Some(disc_ref) = discs[i].as_ref() else {
             continue;
         };
         let Some(disc_state) = state.discs.get(i).and_then(|d| d.as_ref()) else {
             continue;
         };
+        let (disc_team, disc_radius, disc_stamina, disc_heavy, disc_draw_strength) = (
+            disc_ref.team,
+            disc_ref.radius,
+            disc_ref.stamina,
+            disc_ref.heavy_pressed,
+            disc_ref.draw_strength,
+        );
         let base_density = 1.0 / (std::f64::consts::PI * 1.0 * 1.0);
         let mut density = base_density;
-        if disc.heavy_pressed && mode != Mode::Simple && !(disc.draw_strength > 0.0) {
-            let heavy_extra = 3.7 * (disc.stamina / 1000.0) * base_density;
+        if disc_heavy && mode != Mode::Simple && !(disc_draw_strength > 0.0) {
+            let heavy_extra = 3.7 * (disc_stamina / 1000.0) * base_density;
             density = base_density + heavy_extra;
         }
-        let disc_shape = cache.disc_circle_shape(disc.radius);
-        let disc_fixtures = world.take_fixture_vec();
-        let disc_body_index = world.add_body_in_place(move |body| {
-            body.kind = BodyKind::Dynamic;
-            body.fixtures = FixtureList::Owned(disc_fixtures);
+        let disc_body_index = if reuse_disc_bodies {
+            let slot = 1 + disc_slot_cursor;
+            disc_slot_cursor += 1;
+            let body = &mut world.bodies[slot];
             body.pos = V2::new(disc_state.x, disc_state.y);
-            body.angle = disc_state.a;
+            if disc_state.a.to_bits() != body.angle.to_bits() {
+                body.angle = disc_state.a;
+                body.trig = Trig::from_angle(disc_state.a);
+                body.center_offset = body.trig.rot(body.local_center);
+            }
             body.vel = V2::new(disc_state.xv, disc_state.yv);
             body.ang_vel = disc_state.av;
-            body.damping_lin = 0.01;
-            body.damping_ang = 3.4;
-            body.fixed_rotation = mode != Mode::Vtol;
-            body.bullet = true;
-            body.is_disc = true;
-            body.disc_id = i;
-            body.team = disc.team;
-            body.collide_players = true;
-            body.fixtures.push(Fixture {
-                shape: disc_shape,
-                density,
-                friction: 0.001337,
-                restitution: 0.95,
-                death: false,
-                no_physics: false,
-                no_grapple: false,
-                collide_players: true,
-                density_scaled: false,
-                cap_zone: false,
-                cap_type: -1,
-                vtolwing: false,
-                filter_cat: 0,
-                filter_mask: 0,
-                static_aabb: None,
-            });
-            if mode == Mode::Vtol {
-                for wing_side in [-1.0f64, 1.0f64] {
-                    body.fixtures.push(Fixture {
-                        shape: std::sync::Arc::new(LocalShape::new_box(
-                            V2::new(wing_side * disc.radius, 0.0),
-                            V2::new(0.3 * disc.radius, 0.2 * disc.radius),
-                            0.0,
-                        )),
-                        density: 0.2,
-                        friction: 0.2,
-                        restitution: 0.7,
-                        death: false,
-                        no_physics: false,
-                        no_grapple: false,
-                        collide_players: true,
-                        density_scaled: false,
-                        cap_zone: false,
-                        cap_type: -1,
-                        vtolwing: true,
-                        filter_cat: 0,
-                        filter_mask: 0,
-                        static_aabb: None,
-                    });
+            body.team = disc_team;
+            let mut mass_dirty = false;
+            let mut simple_disc_mass = false;
+            if let FixtureList::Owned(fixtures) = &mut body.fixtures {
+                let fixture_count = fixtures.len();
+                if let Some(fixture) = fixtures.get_mut(0) {
+                    if fixture.density != density {
+                        let old_density = fixture.density;
+                        fixture.density = density;
+                        mass_dirty = true;
+                        simple_disc_mass = body.fixed_rotation
+                            && fixture_count == 1
+                            && matches!(
+                                fixture.shape.as_ref(),
+                                LocalShape::Circle { c, .. } if c.x == 0.0 && c.y == 0.0
+                            )
+                            && old_density != 0.0
+                            && body.mass > 0.0;
+                        if simple_disc_mass {
+                            let ratio = density / old_density;
+                            body.mass *= ratio;
+                            body.inv_mass = 1.0 / body.mass;
+                        }
+                    }
                 }
             }
-            if body.fixtures.capacity() < if mode == Mode::Vtol { 3 } else { 1 } {
-                body.fixtures
-                    .reserve(if mode == Mode::Vtol { 3 } else { 1 });
+            if mass_dirty && !simple_disc_mass {
+                body.recompute_mass();
             }
-            body.recompute_mass();
-        });
+            body.center = body.pos + body.center_offset;
+            slot
+        } else {
+            let disc_shape = cache.disc_circle_shape(disc_radius);
+            let disc_fixtures = world.take_fixture_vec();
+            world.add_body_in_place(move |body| {
+                body.kind = BodyKind::Dynamic;
+                body.fixtures = FixtureList::Owned(disc_fixtures);
+                body.pos = V2::new(disc_state.x, disc_state.y);
+                body.angle = disc_state.a;
+                body.vel = V2::new(disc_state.xv, disc_state.yv);
+                body.ang_vel = disc_state.av;
+                body.damping_lin = 0.01;
+                body.damping_ang = 3.4;
+                body.fixed_rotation = mode != Mode::Vtol;
+                body.bullet = true;
+                body.is_disc = true;
+                body.disc_id = i;
+                body.team = disc_team;
+                body.collide_players = true;
+                body.fixtures.push(Fixture {
+                    shape: disc_shape,
+                    density,
+                    friction: 0.001337,
+                    restitution: 0.95,
+                    death: false,
+                    no_physics: false,
+                    no_grapple: false,
+                    collide_players: true,
+                    density_scaled: false,
+                    cap_zone: false,
+                    cap_type: -1,
+                    vtolwing: false,
+                    filter_cat: 0,
+                    filter_mask: 0,
+                    static_aabb: None,
+                });
+                if mode == Mode::Vtol {
+                    for wing_side in [-1.0f64, 1.0f64] {
+                        body.fixtures.push(Fixture {
+                            shape: std::sync::Arc::new(LocalShape::new_box(
+                                V2::new(wing_side * disc_radius, 0.0),
+                                V2::new(0.3 * disc_radius, 0.2 * disc_radius),
+                                0.0,
+                            )),
+                            density: 0.2,
+                            friction: 0.2,
+                            restitution: 0.7,
+                            death: false,
+                            no_physics: false,
+                            no_grapple: false,
+                            collide_players: true,
+                            density_scaled: false,
+                            cap_zone: false,
+                            cap_type: -1,
+                            vtolwing: true,
+                            filter_cat: 0,
+                            filter_mask: 0,
+                            static_aabb: None,
+                        });
+                    }
+                }
+                if body.fixtures.capacity() < if mode == Mode::Vtol { 3 } else { 1 } {
+                    body.fixtures
+                        .reserve(if mode == Mode::Vtol { 3 } else { 1 });
+                }
+                body.recompute_mass();
+            })
+        };
         discs[i].as_mut().unwrap().body_index = disc_body_index;
     }
 
@@ -345,11 +409,41 @@ pub(super) fn step_typed(
             let slot = 1 + live_disc_bodies + map_slot_cursor;
             map_slot_cursor += 1;
             let body = &mut world.bodies[slot];
+            let transform_changed = body.pos.x.to_bits() != position.x.to_bits()
+                || body.pos.y.to_bits() != position.y.to_bits()
+                || angle.to_bits() != body.angle.to_bits();
             body.pos = position;
             if angle.to_bits() != body.angle.to_bits() {
                 body.angle = angle;
                 body.trig = Trig::from_angle(angle);
                 body.center_offset = body.trig.rot(body.local_center);
+            }
+            if needs_static_override {
+                // The map's cached static AABB was built at the map transform;
+                // if the serialized static body differs (typically by 1 ULP), a
+                // fresh build clones the template and recomputes static AABBs.
+                // Do the same once for the reused body, then keep it in place.
+                let mut converted = false;
+                if !matches!(body.fixtures, FixtureList::Owned(_)) {
+                    if let FixtureList::Shared(template) = &body.fixtures {
+                        body.fixtures = FixtureList::Owned(template.to_vec());
+                        converted = true;
+                    }
+                }
+                if let FixtureList::Owned(fixtures) = &mut body.fixtures {
+                    if transform_changed
+                        || converted
+                        || fixtures
+                            .iter()
+                            .any(|f| !f.no_physics && f.static_aabb.is_none())
+                    {
+                        for f in fixtures.iter_mut() {
+                            if !f.no_physics {
+                                f.static_aabb = Some(f.shape.aabb(position, angle));
+                            }
+                        }
+                    }
+                }
             }
             if body_kind != BodyKind::Static {
                 body.vel = linear_velocity;
@@ -495,17 +589,53 @@ pub(super) fn step_typed(
                 let engine_body_b = resolve_body(*bb);
                 let p_angle = *pa;
                 let engine_body_a_angle = world.bodies[engine_body_a].angle;
-                let local_axis = V2::new(
-                    safe_cos(p_angle - engine_body_a_angle),
-                    safe_sin(p_angle - engine_body_a_angle),
-                );
                 let p_anchor_x = *pax;
                 let p_anchor_y = *pay;
                 let p_half_length = *plen;
-                let endpoint = V2::new(
-                    p_anchor_x + safe_cos(p_angle) * (-p_half_length),
-                    p_anchor_y + safe_sin(p_angle) * (-p_half_length),
-                );
+                let p_angle_bits = p_angle.to_bits();
+                let body_angle_bits = engine_body_a_angle.to_bits();
+                let cached_trig = cache.joint_trig_cache.get(joint_index).copied().flatten();
+                let (endpoint, local_axis) = match cached_trig {
+                    Some(c) if c.p_angle_bits == p_angle_bits => {
+                        let endpoint = c.endpoint;
+                        if c.body_angle_bits == body_angle_bits {
+                            (endpoint, c.local_axis)
+                        } else {
+                            let local_axis = V2::new(
+                                safe_cos(p_angle - engine_body_a_angle),
+                                safe_sin(p_angle - engine_body_a_angle),
+                            );
+                            if let Some(slot) = cache.joint_trig_cache.get_mut(joint_index) {
+                                *slot = Some(LpjTrigCache {
+                                    p_angle_bits,
+                                    body_angle_bits,
+                                    local_axis,
+                                    endpoint,
+                                });
+                            }
+                            (endpoint, local_axis)
+                        }
+                    }
+                    _ => {
+                        let local_axis = V2::new(
+                            safe_cos(p_angle - engine_body_a_angle),
+                            safe_sin(p_angle - engine_body_a_angle),
+                        );
+                        let endpoint = V2::new(
+                            p_anchor_x + safe_cos(p_angle) * (-p_half_length),
+                            p_anchor_y + safe_sin(p_angle) * (-p_half_length),
+                        );
+                        if let Some(slot) = cache.joint_trig_cache.get_mut(joint_index) {
+                            *slot = Some(LpjTrigCache {
+                                p_angle_bits,
+                                body_angle_bits,
+                                local_axis,
+                                endpoint,
+                            });
+                        }
+                        (endpoint, local_axis)
+                    }
+                };
                 let engine_joint_index = world.prismatic_joints.len();
                 world.prismatic_joints.push(PrismaticJoint {
                     a: engine_body_a,
@@ -791,7 +921,6 @@ pub(super) fn step_typed(
         joint_handles[joint_index] = Some(JointHandle::Gear);
         world.joint_order.push(JointRef::Gear(engine_joint_index));
     }
-
     // Swing (grapple) joints from input disc swings.
     for (i, disc) in discs.iter().enumerate() {
         let Some(disc) = disc else { continue };
@@ -813,7 +942,7 @@ pub(super) fn step_typed(
         let local_anchor = V2::new(swing_state.local_anchor[0], swing_state.local_anchor[1]);
         let rope_length = swing_state.rope_length;
         let world_anchor =
-            world.bodies[map_body].pos + local_anchor.rotated(world.bodies[map_body].angle);
+            world.bodies[map_body].pos + world.bodies[map_body].trig.rot(local_anchor);
         let anchor_distance = (world_anchor - world.bodies[disc.body_index].pos).len();
         let frequency_hz = if anchor_distance < rope_length {
             0.01
@@ -908,7 +1037,7 @@ pub(super) fn step_typed(
     }
     if unfreeze_timer_in == -1 {
         for i in 0..discs.len() {
-            let Some(disc) = discs[i].clone() else {
+            let Some(disc) = discs[i].as_mut() else {
                 continue;
             };
             let Some(input) = inputs.get(i).copied().flatten() else {
@@ -979,47 +1108,47 @@ pub(super) fn step_typed(
                     "both" => {
                         world.bodies[disc_body_index].apply_impulse_at(main_thrust, foot1);
                         world.bodies[disc_body_index].apply_impulse_at(main_thrust, foot2);
-                        discs[i].as_mut().unwrap().vtol_state = 3;
+                        disc.vtol_state = 3;
                     }
                     "left" => {
                         world.bodies[disc_body_index].apply_impulse_at(main_thrust, foot1);
                         world.bodies[disc_body_index].apply_impulse_at(small_thrust, foot2);
-                        discs[i].as_mut().unwrap().vtol_state = 1;
+                        disc.vtol_state = 1;
                     }
                     "right" => {
                         world.bodies[disc_body_index].apply_impulse_at(small_thrust, foot1);
                         world.bodies[disc_body_index].apply_impulse_at(main_thrust, foot2);
-                        discs[i].as_mut().unwrap().vtol_state = 2;
+                        disc.vtol_state = 2;
                     }
                     "downboth" => {
                         main_thrust = -main_thrust;
                         world.bodies[disc_body_index].apply_impulse_at(main_thrust, foot1);
                         world.bodies[disc_body_index].apply_impulse_at(main_thrust, foot2);
-                        discs[i].as_mut().unwrap().vtol_state = 4;
+                        disc.vtol_state = 4;
                     }
                     "downleft" => {
                         main_thrust = -main_thrust;
                         small_thrust = -small_thrust;
                         world.bodies[disc_body_index].apply_impulse_at(small_thrust, foot1);
                         world.bodies[disc_body_index].apply_impulse_at(main_thrust, foot2);
-                        discs[i].as_mut().unwrap().vtol_state = 5;
+                        disc.vtol_state = 5;
                     }
                     "downright" => {
                         main_thrust = -main_thrust;
                         small_thrust = -small_thrust;
                         world.bodies[disc_body_index].apply_impulse_at(main_thrust, foot1);
                         world.bodies[disc_body_index].apply_impulse_at(small_thrust, foot2);
-                        discs[i].as_mut().unwrap().vtol_state = 6;
+                        disc.vtol_state = 6;
                     }
                     "none" => {
-                        discs[i].as_mut().unwrap().vtol_state = 0;
+                        disc.vtol_state = 0;
                     }
                     _ => {}
                 }
             }
             if mode.is_arrows() {
                 if input.action2 {
-                    let disc_state = discs[i].as_mut().unwrap();
+                    let disc_state = &mut *disc;
                     if disc_state.stamina == 1000.0 {
                         if disc_state.draw_strength == 0.0 {
                             disc_state.draw_strength = 1.0;
@@ -1043,7 +1172,7 @@ pub(super) fn step_typed(
                         }
                     }
                 } else {
-                    let disc_state = discs[i].as_mut().unwrap();
+                    let disc_state = &mut *disc;
                     if disc_state.draw_strength != 0.0 {
                         let angle = disc_state.aim_angle_deg * (std::f64::consts::PI / 180.0);
                         let arrow_x = disc_pos.x + safe_cos(angle) * 1.0;
@@ -1058,7 +1187,7 @@ pub(super) fn step_typed(
                             yv: safe_sin(angle) * speed,
                             fte: 150,
                             did: i as i64,
-                            team: disc.team as i64,
+                            team: disc_state.team as i64,
                             type_other: None,
                             av_int_zero: true,
                         });
@@ -1140,7 +1269,7 @@ pub(super) fn step_typed(
                         }
                         match fixture.shape.as_ref() {
                             LocalShape::Circle { c, r } => {
-                                let world_center = body.pos + c.rotated(body.angle);
+                                let world_center = body.pos + body.trig.rot(*c);
                                 let delta = world_center - disc_position;
                                 let length = delta.len();
                                 if length <= 0.0 {
@@ -1215,19 +1344,20 @@ pub(super) fn step_typed(
                     let (_distance, body_index, fixture_index, world_point) =
                         grapple_candidates[candidate_index];
                     let fixture = &world.bodies[body_index].fixtures[fixture_index];
-                    let inside = fixture_test_point(
+                    let inside = fixture_test_point_trig(
                         fixture,
                         world.bodies[body_index].pos,
-                        world.bodies[body_index].angle,
+                        world.bodies[body_index].trig,
                         disc_position,
                     );
                     if !inside {
-                        let local_anchor = (world_point - world.bodies[body_index].pos)
-                            .rotated(-world.bodies[body_index].angle);
+                        let local_anchor = world.bodies[body_index]
+                            .trig
+                            .rot_neg(world_point - world.bodies[body_index].pos);
                         let rope_length = (disc_position - world_point).len();
                         if let Some(map_body_id) = engine_to_map.get(body_index).copied().flatten()
                         {
-                            discs[i].as_mut().unwrap().pending_swing = Some(SwingNew {
+                            disc.pending_swing = Some(SwingNew {
                                 map_body: map_body_id,
                                 local_anchor: [local_anchor.x, local_anchor.y],
                                 rope_length,
@@ -1240,7 +1370,7 @@ pub(super) fn step_typed(
         }
     }
 
-    if cache.goal_cap_marks != cap_zone_marks {
+    if cache.goal_cap_marks != *cap_zone_marks {
         cache.goal_cap_marks.clear();
         cache.goal_cap_marks.extend_from_slice(&cap_zone_marks);
         cache.goal_cap_pairs.clear();
@@ -1253,9 +1383,22 @@ pub(super) fn step_typed(
             else {
                 continue;
             };
+            let cap_cached = cache
+                .bodies
+                .get(cap_map_body_index)
+                .and_then(Option::as_ref);
             for (other_bi, other_cached) in cache.bodies.iter().enumerate() {
                 if other_bi == cap_map_body_index || other_cached.is_none() {
                     continue;
+                }
+                let other = other_cached.as_ref().unwrap();
+                if let Some(cap) = cap_cached {
+                    if cap.kind == BodyKind::Static && other.kind == BodyKind::Static {
+                        continue;
+                    }
+                    if (cap.group_mask & other.group) == 0 || (other.group_mask & cap.group) == 0 {
+                        continue;
+                    }
                 }
                 cache.goal_cap_pairs.push((
                     cap_type,
@@ -1268,16 +1411,21 @@ pub(super) fn step_typed(
     }
 
     // ---- Step the world (only when the match is running) ----
+    if fast_contacts {
+        for body in &mut world.bodies {
+            body.fast_mode = true;
+        }
+    }
     let cache_ref: &StepCache = cache;
     cap_zone_events.clear();
     team_goal_events.clear();
     swing_destroyed.clear();
     if unfreeze_timer_in == -1 {
         let map_bodies_ref = &map_bodies;
-        let discs_mut = &mut discs;
-        let cap_zone_events_ref = &mut cap_zone_events;
-        let team_goal_events_ref = &mut team_goal_events;
-        let swing_destroyed_ref = &mut swing_destroyed;
+        let discs_mut = &mut *discs;
+        let cap_zone_events_ref = &mut *cap_zone_events;
+        let team_goal_events_ref = &mut *team_goal_events;
+        let swing_destroyed_ref = &mut *swing_destroyed;
         world.step_with_begin(
             TICK_DT,
             world.velocity_iterations,
@@ -1387,8 +1535,8 @@ pub(super) fn step_typed(
         for &(contact_index, fixture_a, contact_j, fixture_b) in &world.toi_begin_contacts {
             begin_contact_effects(
                 &world,
-                &mut discs,
-                &mut swing_destroyed,
+                discs,
+                swing_destroyed,
                 mode == Mode::DeathArrows,
                 contact_index,
                 fixture_a,
@@ -1419,7 +1567,7 @@ pub(super) fn step_typed(
                     disc_state.accumulated_impulse += post_impulse.normal_impulse;
                 }
             }
-            if a_disc || b_disc {
+            if (a_disc || b_disc) && !fast_contacts {
                 let mut multiplier = 1.0;
                 let mut negate_shake = false;
                 if a_disc && b_disc {
@@ -1770,22 +1918,15 @@ pub(super) fn step_typed(
             None
         };
         let players = std::mem::take(&mut state.players);
-        cache.scratch = StepScratch {
-            map_bodies,
-            joint_handles,
-            engine_to_map,
-            cap_zone_marks,
-            discs,
-            arrow_bodies,
-            new_projectiles,
-            cap_zone_events,
-            team_goal_events,
-            swing_destroyed,
-            broken,
-            grapple_candidates,
-            cap_team_entries,
-            body_has_cap,
-        };
+        cache.scratch = Some(scratch_box);
+        if fast_contacts {
+            // Keep the fast world (and its reusable body/fixture buffers)
+            // across round resets; map bodies are refreshed from the reset
+            // state on the next tick.
+            cache.world = Some(world);
+        } else {
+            cache.world = Some(Box::default());
+        }
         return StepOutcome::Reset(RoundReset {
             players,
             scores: carried_scores,
@@ -2133,22 +2274,7 @@ pub(super) fn step_typed(
         .projectiles
         .extend(new_projectiles.drain(..).map(Some));
 
-    cache.scratch = StepScratch {
-        map_bodies,
-        joint_handles,
-        engine_to_map,
-        cap_zone_marks,
-        discs,
-        arrow_bodies,
-        new_projectiles,
-        cap_zone_events,
-        team_goal_events,
-        swing_destroyed,
-        broken,
-        grapple_candidates,
-        cap_team_entries,
-        body_has_cap,
-    };
-    cache.world = world;
+    cache.scratch = Some(scratch_box);
+    cache.world = Some(world);
     StepOutcome::Done
 }

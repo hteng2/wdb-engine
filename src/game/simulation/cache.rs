@@ -45,6 +45,27 @@ pub(super) enum BodyKey {
     Other,
 }
 
+fn body_key_meta(body_object: &Map<String, Value>) -> (Vec<BodyKey>, bool) {
+    let mut key_order = Vec::with_capacity(body_object.len());
+    let mut has_unknown_body_keys = false;
+    for key in body_object.keys() {
+        let body_key = match key.as_str() {
+            "p" => BodyKey::P,
+            "a" => BodyKey::A,
+            "av" => BodyKey::Av,
+            "lv" => BodyKey::Lv,
+            _ => {
+                if !matches!(key.as_str(), "cf" | "fx" | "fz" | "s") {
+                    has_unknown_body_keys = true;
+                }
+                BodyKey::Other
+            }
+        };
+        key_order.push(body_key);
+    }
+    (key_order, has_unknown_body_keys)
+}
+
 pub(super) struct CachedBody {
     pub kind: BodyKind,
     pub fixed_rotation: bool,
@@ -137,6 +158,15 @@ pub(super) enum CachedJoint {
     },
 }
 
+#[derive(Clone, Copy, Default)]
+pub(super) struct LpjTrigCache {
+    pub(super) p_angle_bits: u64,
+    pub(super) body_angle_bits: u64,
+    pub(super) local_axis: V2,
+    /// Constant for a fixed map joint angle; independent of the body angle.
+    pub(super) endpoint: V2,
+}
+
 #[derive(Default)]
 pub struct StepCache {
     map_ptr: usize,
@@ -145,16 +175,17 @@ pub struct StepCache {
     pub(super) shapes: Vec<Option<ShapeEntry>>,
     pub(super) bodies: Vec<Option<CachedBody>>,
     pub(super) joints: Vec<Option<CachedJoint>>,
+    pub(super) joint_trig_cache: Vec<Option<LpjTrigCache>>,
     pub(super) fixture_owner: HashMap<usize, (usize, usize)>,
     pub(super) goal_cap_marks: Vec<(usize, (i32, i32))>,
     pub(super) goal_cap_pairs: Vec<(i32, usize, usize, usize)>,
     pub(super) disc_shapes: Vec<(u64, Arc<LocalShape>)>,
-    pub(super) world: World,
+    pub(super) world: Option<Box<World>>,
     /// Whether the persistent world's map body tail matches the cached map and
     /// the cap marks it was built with.
     pub(super) map_bodies_built: bool,
     pub(super) map_cap_marks: Vec<(usize, (i32, i32))>,
-    pub(super) scratch: super::step::StepScratch,
+    pub(super) scratch: Option<Box<super::step::StepScratch>>,
 }
 
 pub(super) fn pair(value: Option<&Value>, default: V2) -> V2 {
@@ -194,11 +225,36 @@ impl StepCache {
     ) {
         let map_ptr = map as *const MapFile as usize;
         if self.initialized && self.map_ptr == map_ptr {
+            // The cached bodies are reused, but `to_value` relies on each
+            // template body's key order matching `key_order`. Round resets
+            // replace the template with a fresh state whose body key order can
+            // differ (e.g. from the map's normalized physics), so refresh it.
+            self.refresh_body_key_order(bodies_val);
             return;
         }
         self.rebuild(shapes_val, fixtures_val, bodies_val, joints_val);
         self.map_ptr = map_ptr;
         self.initialized = true;
+    }
+
+    fn refresh_body_key_order(&mut self, bodies_val: &Value) {
+        let Some(bodies_in) = bodies_val.as_array() else {
+            return;
+        };
+        if bodies_in.len() != self.bodies.len() {
+            return;
+        }
+        for (slot, body_val) in self.bodies.iter_mut().zip(bodies_in.iter()) {
+            let Some(cached) = slot.as_mut() else {
+                continue;
+            };
+            let Some(map_body) = body_val.as_object() else {
+                continue;
+            };
+            let (key_order, has_unknown_body_keys) = body_key_meta(map_body);
+            cached.key_order = key_order;
+            cached.has_unknown_body_keys = has_unknown_body_keys;
+        }
     }
 
     fn rebuild(
@@ -215,8 +271,9 @@ impl StepCache {
         let joints_in: &[Value] = joints_val.as_array().map(Vec::as_slice).unwrap_or(&[]);
 
         self.fixtures_count = fixtures_in.len();
-        self.world.invalidate_map_fixed();
-        self.world.reset();
+        let world = self.world.get_or_insert_with(|| Box::default());
+        world.invalidate_map_fixed();
+        world.reset();
         self.map_bodies_built = false;
         self.map_cap_marks.clear();
         self.goal_cap_marks.clear();
@@ -311,25 +368,10 @@ impl StepCache {
             };
             let static_position = pair(map_body.get("p"), V2::default());
             let static_angle = vf(map_body, "a");
-            let mut key_order = Vec::new();
-            let mut has_unknown_body_keys = false;
-            if let Some(body_object) = map_body.as_object() {
-                for key in body_object.keys() {
-                    let body_key = match key.as_str() {
-                        "p" => BodyKey::P,
-                        "a" => BodyKey::A,
-                        "av" => BodyKey::Av,
-                        "lv" => BodyKey::Lv,
-                        _ => {
-                            if !matches!(key.as_str(), "cf" | "fx" | "fz" | "s") {
-                                has_unknown_body_keys = true;
-                            }
-                            BodyKey::Other
-                        }
-                    };
-                    key_order.push(body_key);
-                }
-            }
+            let (key_order, has_unknown_body_keys) = match map_body.as_object() {
+                Some(body_object) => body_key_meta(body_object),
+                None => (Vec::new(), false),
+            };
             let mut fixed_rotation = vb(props, "fr");
             if fixed_rotation {
                 for joint_json in joints_in {
@@ -533,7 +575,10 @@ impl StepCache {
 
         self.joints.clear();
         self.joints.reserve(joints_in.len());
+        self.joint_trig_cache.clear();
+        self.joint_trig_cache.reserve(joints_in.len());
         for joint_json in joints_in {
+            self.joint_trig_cache.push(None);
             if !joint_json.is_object() {
                 self.joints.push(None);
                 continue;

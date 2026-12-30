@@ -187,7 +187,7 @@ pub fn step_in_place_cached(
     let mut state = SimState::from_value(&previous);
     let settings = SimSettings::from_value(game_settings);
     let admin_state = AdminState::from_value(admin);
-    match step_typed(&mut state, inputs, &admin_state, &settings, map, cache) {
+    match step_typed(&mut state, inputs, &admin_state, &settings, map, cache, false) {
         StepOutcome::Done => state.to_value(&previous, cache),
         StepOutcome::Reset(reset) => build_reset_state(&reset, map, game_settings),
     }

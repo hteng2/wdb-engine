@@ -28,6 +28,7 @@ impl World {
             velocity_iterations: VELOCITY_ITERATIONS,
             position_iterations: POSITION_ITERATIONS,
             auto_joint_gameplay: true,
+            fast_contacts: false,
             fixed_pairs: None,
             map_fixed: None,
             map_fixed_key: 0,
@@ -36,11 +37,14 @@ impl World {
             solver_contacts: Vec::new(),
             contact_seq: 0,
             contact_records: Vec::new(),
-            contact_index: FastHashMap::default(),
+            fixture_offsets: Vec::new(),
+            fixture_count: 0,
+            contact_cells: Vec::new(),
+            contact_gen: 1,
             detect_seq: 0,
             step_initial: Vec::new(),
-            broadphase: StepBroadphase::default(),
-            scratch: Scratch::default(),
+            broadphase: Some(Box::default()),
+            scratch: Some(Box::default()),
             build_cursor: 0,
         }
     }
@@ -49,7 +53,10 @@ impl World {
     pub fn reset(&mut self) {
         for body in self.bodies.drain(..).rev() {
             if let FixtureList::Owned(v) = body.fixtures {
-                self.scratch.recycle_fixture_vec(v);
+                self.scratch
+                    .as_deref_mut()
+                    .expect("scratch")
+                    .recycle_fixture_vec(v);
             }
         }
         self.fixed_pairs = None;
@@ -64,7 +71,10 @@ impl World {
         for body in self.bodies.iter_mut().rev() {
             let old = std::mem::replace(&mut body.fixtures, FixtureList::new());
             if let FixtureList::Owned(v) = old {
-                self.scratch.recycle_fixture_vec(v);
+                self.scratch
+                    .as_deref_mut()
+                    .expect("scratch")
+                    .recycle_fixture_vec(v);
             }
         }
         self.fixed_pairs = None;
@@ -79,7 +89,10 @@ impl World {
         for body in self.bodies[..prefix].iter_mut().rev() {
             let old = std::mem::replace(&mut body.fixtures, FixtureList::new());
             if let FixtureList::Owned(v) = old {
-                self.scratch.recycle_fixture_vec(v);
+                self.scratch
+                    .as_deref_mut()
+                    .expect("scratch")
+                    .recycle_fixture_vec(v);
             }
         }
         self.fixed_pairs = None;
@@ -97,13 +110,23 @@ impl World {
         while self.bodies.len() > count {
             let body = self.bodies.pop().expect("body slot");
             if let FixtureList::Owned(v) = body.fixtures {
-                self.scratch.recycle_fixture_vec(v);
+                self.scratch
+                    .as_deref_mut()
+                    .expect("scratch")
+                    .recycle_fixture_vec(v);
             }
         }
     }
 
     /// Clear per-tick state while keeping the persistent `bodies` (used by the
     /// fixed WDB map simulation, where bodies/fixtures never change).
+    /// Clear per-tick simulation state while retaining all body slots and
+    /// their fixtures (fast-engine body reuse across ticks).
+    pub fn reset_state_keep_bodies(&mut self) {
+        self.fixed_pairs = None;
+        self.reset_step_state();
+    }
+
     pub fn reset_step_state(&mut self) {
         self.build_cursor = 0;
         self.distance_joints.clear();
@@ -118,7 +141,7 @@ impl World {
         self.solver_contacts.clear();
         self.contact_seq = 0;
         self.contact_records.clear();
-        self.contact_index.clear();
+        self.bump_contact_gen();
         self.detect_seq = 0;
         self.step_initial.clear();
         self.gravity = V2::new(0.0, 20.0);
@@ -134,7 +157,7 @@ impl World {
     /// manifold when feature ids match, then store this manifold as current.
     fn remember_manifold(&mut self, a: usize, fa: usize, b: usize, fb: usize, m: &mut Manifold) {
         let key = Self::contact_key(a, fa, b, fb);
-        let Some(&idx) = self.contact_index.get(&key) else {
+        let Some(idx) = self.contact_record_index(key) else {
             return;
         };
         let detect_seq = self.detect_seq;
@@ -164,9 +187,68 @@ impl World {
         }
     }
 
+    fn bump_contact_gen(&mut self) {
+        self.contact_gen = self.contact_gen.wrapping_add(1);
+        if self.contact_gen == 0 {
+            self.contact_cells.fill(0);
+            self.contact_gen = 1;
+        }
+    }
+
+    /// Recompute the global fixture offsets and the dense pair-matrix size
+    /// after bodies have been created for this step.
+    fn rebuild_fixture_index(&mut self) {
+        self.fixture_offsets.clear();
+        let mut off = 0u32;
+        for b in &self.bodies {
+            self.fixture_offsets.push(off);
+            off = off.saturating_add(b.fixtures.len() as u32);
+        }
+        self.fixture_offsets.push(off);
+        if off != self.fixture_count {
+            self.fixture_count = off;
+            let cells = (off as usize).saturating_mul(off as usize);
+            self.contact_cells.clear();
+            self.contact_cells.resize(cells, 0);
+            self.bump_contact_gen();
+        }
+    }
+
+    #[inline]
+    fn contact_cell_index(&self, key: (usize, usize, usize, usize)) -> Option<usize> {
+        let (a, fa, b, fb) = key;
+        let n = self.fixture_count as usize;
+        if n == 0 {
+            return None;
+        }
+        let offs = &self.fixture_offsets;
+        let ga = (*offs.get(a)?).checked_add(fa as u32)? as usize;
+        let gb = (*offs.get(b)?).checked_add(fb as u32)? as usize;
+        if ga >= n || gb >= n {
+            return None;
+        }
+        Some(ga * n + gb)
+    }
+
     #[inline]
     fn contact_record_index(&self, key: (usize, usize, usize, usize)) -> Option<usize> {
-        self.contact_index.get(&key).copied()
+        let cell_idx = self.contact_cell_index(key)?;
+        let cell = *self.contact_cells.get(cell_idx)?;
+        let gen = (cell >> 32) as u32;
+        let val = cell & 0xffff_ffff;
+        if gen == self.contact_gen && val != 0 {
+            Some(val as usize - 1)
+        } else {
+            None
+        }
+    }
+
+    #[inline]
+    fn set_contact_record_index(&mut self, key: (usize, usize, usize, usize), idx: usize) {
+        if let Some(cell_idx) = self.contact_cell_index(key) {
+            self.contact_cells[cell_idx] =
+                ((self.contact_gen as u64) << 32) | ((idx as u64 + 1) & 0xffff_ffff);
+        }
     }
 
     /// Create the per-tick record for a fixture pair (assigning the fresh
@@ -189,13 +271,13 @@ impl World {
         let created_step = self.detect_seq;
         self.contact_records
             .push(ContactRecord::new(key, id, orient, created_step));
-        self.contact_index.insert(key, idx);
+        self.set_contact_record_index(key, idx);
         id
     }
 
     pub(super) fn has_contact_record(&self, a: usize, fa: usize, b: usize, fb: usize) -> bool {
-        self.contact_index
-            .contains_key(&Self::contact_key(a, fa, b, fb))
+        self.contact_record_index(Self::contact_key(a, fa, b, fb))
+            .is_some()
     }
 
     fn contact_created_this_detect(&self, a: usize, fa: usize, b: usize, fb: usize) -> bool {
@@ -236,7 +318,10 @@ impl World {
 
     /// Take a reusable fixture buffer from the pool (recycled on `reset`).
     pub fn take_fixture_vec(&mut self) -> Vec<Fixture> {
-        self.scratch.take_fixture_vec()
+        self.scratch
+            .as_deref_mut()
+            .expect("scratch")
+            .take_fixture_vec()
     }
 
     /// Add a body whose mass data was precomputed by the caller (identical to
@@ -290,7 +375,10 @@ impl World {
             let old = std::mem::replace(&mut self.bodies[idx].fixtures, FixtureList::new());
             if let FixtureList::Owned(v) = old {
                 if v.capacity() > 0 {
-                    self.scratch.recycle_fixture_vec(v);
+                    self.scratch
+                        .as_deref_mut()
+                        .expect("scratch")
+                        .recycle_fixture_vec(v);
                 }
             }
             let body = &mut self.bodies[idx];
@@ -457,7 +545,7 @@ impl World {
                     enable_limit,
                     ..
                 } => {
-                    let j = self.prismatic_joints[idx].clone();
+                    let j = self.prismatic_joints[idx];
                     let translation = self.prismatic_translation(&j);
                     let PrismaticGameplay::AutoReverse {
                         change_side,
@@ -501,7 +589,7 @@ impl World {
     fn init_joint_velocities(&mut self, dt: f64) {
         // Revolute joints.
         for idx in 0..self.revolute_joints.len() {
-            let j = self.revolute_joints[idx].clone();
+            let j = self.revolute_joints[idx];
             let a = &self.bodies[j.a];
             let b = &self.bodies[j.b];
             let r1 = a.trig.rot(j.local_a - a.local_center);
@@ -552,7 +640,7 @@ impl World {
 
         // Prismatic joints.
         for idx in 0..self.prismatic_joints.len() {
-            let j = self.prismatic_joints[idx].clone();
+            let j = self.prismatic_joints[idx];
             let a = &self.bodies[j.a];
             let b = &self.bodies[j.b];
             let r1 = a.trig.rot(j.local_anchor_a - a.local_center);
@@ -614,7 +702,7 @@ impl World {
 
         // Distance joints.
         for idx in 0..self.distance_joints.len() {
-            let j = self.distance_joints[idx].clone();
+            let j = self.distance_joints[idx];
             let a = &self.bodies[j.a];
             let r1 = a.trig.rot(j.local_a - a.local_center);
             let (b, r2, inv_mass_b, inv_i_b) = match j.b {
@@ -663,7 +751,7 @@ impl World {
 
         // Gear joints.
         for idx in 0..self.gear_joints.len() {
-            let gj = self.gear_joints[idx].clone();
+            let gj = self.gear_joints[idx];
             let g1 = &self.bodies[gj.ground1];
             let g2 = &self.bodies[gj.ground2];
             let c1 = self.gear_coord_inverse(gj.joint1);
@@ -913,6 +1001,7 @@ impl World {
         }
         self.reset_joints();
         self.rebuild_disabled_collision_pairs();
+        self.rebuild_fixture_index();
         if self.fixed_pairs.is_none() {
             self.configure_map_fixed_pairs();
         } else {
@@ -955,7 +1044,7 @@ impl World {
 
         // 3. Solve velocity constraints (joints first, then contacts) per island.
         self.init_joint_velocities(dt);
-        let mut scratch = std::mem::take(&mut self.scratch);
+        let mut scratch = std::mem::take(&mut self.scratch).expect("scratch");
         self.build_islands_into(&mut scratch);
         for island in &scratch.islands[..scratch.island_count] {
             for _ in 0..vel_iters {
@@ -1030,7 +1119,7 @@ impl World {
                 self.post_impulses.push(pi);
             }
         }
-        self.scratch = scratch;
+        self.scratch = Some(scratch);
         // Position correction moves the body center/angle directly; in Box2D
         // that is `m_sweep.c`/`a`, which TOI interpolates from.
         for b in &mut self.bodies {
@@ -1040,7 +1129,11 @@ impl World {
         }
 
         // 6. Continuous collision (TOI) for continuous contacts.
-        self.solve_toi(dt);
+        if self.fast_contacts {
+            self.solve_fast_toi(dt);
+        } else {
+            self.solve_toi(dt);
+        }
     }
 
     fn post_impulse_for(&self, ci: usize) -> PostImpulse {
@@ -1064,7 +1157,9 @@ impl World {
                 })
                 .collect(),
         };
-        let (normal, pts) = world_manifold(&m, ba.pos, ba.trig, ra, bb.pos, bb.trig, rb);
+        let mut pts = [V2::default(); 2];
+        let (normal, count) =
+            world_manifold(&m, ba.pos, ba.trig, ra, bb.pos, bb.trig, rb, &mut pts);
         PostImpulse {
             a: c.a,
             fa: c.fa,
@@ -1072,7 +1167,7 @@ impl World {
             fb: c.fb,
             normal_impulse: c.points.first().map(|p| p.normal_impulse).unwrap_or(0.0),
             normal,
-            point: pts.first().copied().unwrap_or_default(),
+            point: if count > 0 { pts[0] } else { V2::default() },
         }
     }
 
@@ -1583,11 +1678,17 @@ impl World {
             }
             scratch.pair_buffer.clear();
             let pair_buffer = &mut scratch.pair_buffer;
-            broadphase.tree.query(&fat, |found_pi| {
-                if found_pi > q && group.iter().any(|fp| fp.p == found_pi) {
-                    pair_buffer.push((q, found_pi));
-                }
-            });
+            broadphase_query(
+                broadphase.flat,
+                broadphase.proxies.len(),
+                &mut broadphase.tree,
+                &fat,
+                |found_pi| {
+                    if found_pi > q && group.iter().any(|fp| fp.p == found_pi) {
+                        pair_buffer.push((q, found_pi));
+                    }
+                },
+            );
             let list_len = scratch.pair_buffer.len();
             for list_idx in 0..list_len {
                 let p = scratch.pair_buffer[list_idx].1;
@@ -1733,8 +1834,8 @@ impl World {
         // Reference `GameState.step` builds a fresh Box2D world each frame, so
         // the broadphase tree starts empty and every fixture proxy is created
         // (and buffered as moved) in fixture creation order.
-        let mut scratch = std::mem::take(&mut self.scratch);
-        let mut broadphase = std::mem::take(&mut self.broadphase);
+        let mut scratch = std::mem::take(&mut self.scratch).expect("scratch");
+        let mut broadphase = std::mem::take(&mut self.broadphase).expect("broadphase");
         broadphase.rebuild(self);
         scratch.found_contacts.clear();
         self.detect_seq = self.detect_seq.wrapping_add(1);
@@ -1742,8 +1843,8 @@ impl World {
             self.detect_contacts_fixed(&mut broadphase, &fixed, &mut scratch);
             self.fixed_pairs = Some(fixed);
             self.finish_detect(&mut scratch);
-            self.broadphase = broadphase;
-            self.scratch = scratch;
+            self.broadphase = Some(broadphase);
+            self.scratch = Some(scratch);
             return;
         }
         if let Some(fixed) = self.map_fixed.take() {
@@ -1758,7 +1859,7 @@ impl World {
                 let has_arrows = self.bodies.iter().any(|b| b.is_arrow);
                 let map_proxy_end = map_proxy_start + fixed.proxy_count;
                 let mut layout_ok = !has_arrows && map_proxy_end == broadphase.proxies.len();
-                if layout_ok {
+                if layout_ok && !broadphase.flat {
                     let mut pi = map_proxy_start;
                     'validate: for ord in 0..body_count {
                         let bi = body_start + ord;
@@ -1782,6 +1883,8 @@ impl World {
                 }
                 if layout_ok {
                     handled = true;
+                    let dedup_n = broadphase.proxies.len();
+                    let dedup_gen = broadphase.begin_pair_dedup(dedup_n);
                     // Non-map proxies (discs) are queried normally, in order.
                     for qb in 0..map_proxy_start {
                         let leaf = broadphase.proxies[qb].2;
@@ -1789,15 +1892,24 @@ impl World {
                         scratch.pair_buffer.clear();
                         {
                             let pair_buffer = &mut scratch.pair_buffer;
-                            broadphase.tree.query(&fat, |found_pi| {
-                                if found_pi != qb {
-                                    pair_buffer.push((qb, found_pi));
-                                }
-                            });
+                            broadphase_query(
+                                broadphase.flat,
+                                broadphase.proxies.len(),
+                                &mut broadphase.tree,
+                                &fat,
+                                |found_pi| {
+                                    if found_pi != qb {
+                                        pair_buffer.push((qb, found_pi));
+                                    }
+                                },
+                            );
                         }
                         let count = scratch.pair_buffer.len();
                         for idx in 0..count {
                             let pair = scratch.pair_buffer[idx];
+                            if !broadphase.mark_pair(dedup_gen, pair.0, pair.1, dedup_n) {
+                                continue;
+                            }
                             self.process_detect_pair(
                                 pair,
                                 &broadphase.proxies,
@@ -1806,6 +1918,28 @@ impl World {
                         }
                     }
                     // Map proxies use the cached candidate groups.
+                    if broadphase.flat {
+                        for &(q_local, start, end) in &fixed.groups {
+                            let q_proxy = map_proxy_start + q_local;
+                            let fat = broadphase.tree.nodes[q_proxy].aabb;
+                            let group = &fixed.pairs[start..end];
+                            for fp in group {
+                                let p_proxy = map_proxy_start + fp.p;
+                                if broadphase.tree.nodes[p_proxy].aabb.overlap(&fat) {
+                                    self.process_fixed_map_pair(
+                                        fp,
+                                        body_start,
+                                        &mut scratch.found_contacts,
+                                    );
+                                }
+                            }
+                        }
+                        self.map_fixed = Some(fixed);
+                        self.finish_detect(&mut scratch);
+                        self.broadphase = Some(broadphase);
+                        self.scratch = Some(scratch);
+                        return;
+                    }
                     for &(q_local, start, end) in &fixed.groups {
                         let q_proxy = map_proxy_start + q_local;
                         let q_leaf = broadphase.proxies[q_proxy].2;
@@ -1837,14 +1971,20 @@ impl World {
                         scratch.pair_buffer.clear();
                         {
                             let pair_buffer = &mut scratch.pair_buffer;
-                            broadphase.tree.query(&fat, |found_pi| {
-                                if found_pi > q_proxy {
-                                    let local = found_pi - map_proxy_start;
-                                    if group.iter().any(|fp| fp.p == local) {
-                                        pair_buffer.push((q_proxy, found_pi));
+                            broadphase_query(
+                                broadphase.flat,
+                                broadphase.proxies.len(),
+                                &mut broadphase.tree,
+                                &fat,
+                                |found_pi| {
+                                    if found_pi > q_proxy {
+                                        let local = found_pi - map_proxy_start;
+                                        if group.iter().any(|fp| fp.p == local) {
+                                            pair_buffer.push((q_proxy, found_pi));
+                                        }
                                     }
-                                }
-                            });
+                                },
+                            );
                         }
                         let count = scratch.pair_buffer.len();
                         for idx in 0..count {
@@ -1864,8 +2004,8 @@ impl World {
             self.map_fixed = Some(fixed);
             if handled {
                 self.finish_detect(&mut scratch);
-                self.broadphase = broadphase;
-                self.scratch = scratch;
+                self.broadphase = Some(broadphase);
+                self.scratch = Some(scratch);
                 return;
             }
         }
@@ -1877,11 +2017,17 @@ impl World {
             let leaf = broadphase.proxies[qb].2;
             let fat = broadphase.tree.nodes[leaf].aabb;
             let pair_buffer = &mut scratch.pair_buffer;
-            broadphase.tree.query(&fat, |found_pi| {
-                if found_pi != qb {
-                    pair_buffer.push((qb, found_pi));
-                }
-            });
+            broadphase_query(
+                broadphase.flat,
+                broadphase.proxies.len(),
+                &mut broadphase.tree,
+                &fat,
+                |found_pi| {
+                    if found_pi != qb {
+                        pair_buffer.push((qb, found_pi));
+                    }
+                },
+            );
         }
         let count = scratch.pair_buffer.len();
         for idx in 0..count {
@@ -1889,8 +2035,8 @@ impl World {
             self.process_detect_pair(primary, &broadphase.proxies, &mut scratch.found_contacts);
         }
         self.finish_detect(&mut scratch);
-        self.broadphase = broadphase;
-        self.scratch = scratch;
+        self.broadphase = Some(broadphase);
+        self.scratch = Some(scratch);
     }
 
     fn make_contact(
@@ -1925,8 +2071,10 @@ impl World {
         let bb = &self.bodies[b];
         let ra = fixture_radius(&ba.fixtures[fa]);
         let rb = fixture_radius(&bb.fixtures[fb]);
-        let (normal, wpts) = world_manifold(m, ba.pos, ba.trig, ra, bb.pos, bb.trig, rb);
-        if wpts.is_empty() {
+        let mut wpts = [V2::default(); 2];
+        let (normal, count) =
+            world_manifold(m, ba.pos, ba.trig, ra, bb.pos, bb.trig, rb, &mut wpts);
+        if count == 0 {
             return None;
         }
         let tangent = V2::new(normal.y, -normal.x);
@@ -2026,7 +2174,8 @@ impl World {
         for c in &self.solver_contacts {
             let ba = &self.bodies[c.a];
             let bb = &self.bodies[c.b];
-            let (normal, pts) = position_manifold(
+            let mut pts = [(V2::default(), 0.0); 2];
+            let (normal, count) = position_manifold(
                 c.kind,
                 c.local_normal,
                 c.local_point,
@@ -2036,8 +2185,12 @@ impl World {
                 ba.trig,
                 bb.pos,
                 bb.trig,
+                &mut pts,
             );
-            let min_sep = pts.iter().map(|(_, s)| *s).fold(f64::MAX, f64::min);
+            let min_sep = pts[..count]
+                .iter()
+                .map(|(_, s)| *s)
+                .fold(f64::MAX, f64::min);
             out.push(ContactInfo {
                 a: c.a,
                 b: c.b,
@@ -2067,7 +2220,7 @@ impl World {
                 (c.a, c.fa, c.b, c.fb)
             };
             let key = Self::contact_key(a, fa, b, fb);
-            let Some(&idx) = self.contact_index.get(&key) else {
+            let Some(idx) = self.contact_record_index(key) else {
                 continue;
             };
             let pts = &mut self.contact_records[idx].manifold;
@@ -2142,8 +2295,8 @@ impl World {
                 wb += inv_ib * (r_b.x * p.y - r_b.y * p.x);
                 self.solver_contacts[ci].points[0].normal_impulse = new_impulse;
             } else {
-                let cp1 = self.solver_contacts[ci].points[0].clone();
-                let cp2 = self.solver_contacts[ci].points[1].clone();
+                let cp1 = self.solver_contacts[ci].points[0];
+                let cp2 = self.solver_contacts[ci].points[1];
                 let k_mat = self.solver_contacts[ci].k;
                 let nm = self.solver_contacts[ci].normal_mass;
                 let a_x = cp1.normal_impulse;
@@ -2231,8 +2384,8 @@ impl World {
             let mass_b = self.bodies[b].mass;
             let inv_mass_b = mass_b * self.bodies[b].inv_mass;
             let inv_ib = mass_b * self.bodies[b].inv_inertia;
-            let point_count = self.solver_contacts[ci].points.len();
-            let (normal, pts) = {
+            let mut pts = [(V2::default(), 0.0); 2];
+            let (normal, count) = {
                 let c = &self.solver_contacts[ci];
                 let pa = &self.bodies[a];
                 let pb = &self.bodies[b];
@@ -2246,11 +2399,14 @@ impl World {
                     pa.trig,
                     pb.pos,
                     pb.trig,
+                    &mut pts,
                 )
             };
-            for (j, (point, separation)) in pts.iter().enumerate().take(point_count) {
-                let r_a = *point - self.bodies[a].world_center();
-                let r_b = *point - self.bodies[b].world_center();
+            for (j, (point, separation)) in pts[..count].iter().enumerate() {
+                let center_a = self.bodies[a].world_center();
+                let center_b = self.bodies[b].world_center();
+                let r_a = *point - center_a;
+                let r_b = *point - center_b;
                 min_separation = min_separation.min(*separation);
                 let c_val =
                     (baumgarte * (*separation + LINEAR_SLOP)).clamp(-MAX_LINEAR_CORRECTION, 0.0);
@@ -2259,15 +2415,13 @@ impl World {
                 let p = normal * impulse;
                 if inv_mass_a != 0.0 || inv_ia != 0.0 {
                     let body_a = &mut self.bodies[a];
-                    let ca = body_a.world_center();
                     let aa = body_a.angle - inv_ia * (r_a.x * p.y - r_a.y * p.x);
-                    body_a.sync_from_center(ca - p * inv_mass_a, aa);
+                    body_a.sync_from_center(center_a - p * inv_mass_a, aa);
                 }
                 if inv_mass_b != 0.0 || inv_ib != 0.0 {
                     let body_b = &mut self.bodies[b];
-                    let cb = body_b.world_center();
                     let ab = body_b.angle + inv_ib * (r_b.x * p.y - r_b.y * p.x);
-                    body_b.sync_from_center(cb + p * inv_mass_b, ab);
+                    body_b.sync_from_center(center_b + p * inv_mass_b, ab);
                 }
             }
         }
@@ -2277,7 +2431,7 @@ impl World {
     fn solve_joint_velocity(&mut self, jr: JointRef, dt: f64) {
         match jr {
             JointRef::Gear(idx) => {
-                let j = self.gear_joints[idx].clone();
+                let j = self.gear_joints[idx];
                 let (ai, bi) = (j.body_a, j.body_b);
                 let mut v1 = self.bodies[ai].vel;
                 let w1 = self.bodies[ai].ang_vel;
@@ -2297,7 +2451,7 @@ impl World {
                 self.gear_joints[idx].impulse = new_impulse;
             }
             JointRef::Revolute(idx) => {
-                let j = self.revolute_joints[idx].clone();
+                let j = self.revolute_joints[idx];
                 let (ai, bi) = (j.a, j.b);
                 let mut v1 = self.bodies[ai].vel;
                 let mut w1 = self.bodies[ai].ang_vel;
@@ -2411,7 +2565,7 @@ impl World {
                 rj.motor_impulse = motor_impulse;
             }
             JointRef::Prismatic(idx) => {
-                let j = self.prismatic_joints[idx].clone();
+                let j = self.prismatic_joints[idx];
                 let (ai, bi) = (j.a, j.b);
                 let mut v1 = self.bodies[ai].vel;
                 let mut w1 = self.bodies[ai].ang_vel;
@@ -2510,7 +2664,7 @@ impl World {
                 rj.motor_impulse = motor_impulse;
             }
             JointRef::Distance(idx) => {
-                let j = self.distance_joints[idx].clone();
+                let j = self.distance_joints[idx];
                 let ai = j.a;
                 let ab = j.b;
                 let r1 = self.bodies[ai]
@@ -2552,7 +2706,7 @@ impl World {
     fn solve_joint_position(&mut self, jr: JointRef) -> bool {
         match jr {
             JointRef::Gear(idx) => {
-                let j = self.gear_joints[idx].clone();
+                let j = self.gear_joints[idx];
                 let c1 = self.gear_coord_inverse(j.joint1);
                 let c2 = self.gear_coord_inverse(j.joint2);
                 let c = j.constant - (c1 + j.ratio * c2);
@@ -2573,7 +2727,7 @@ impl World {
                 true
             }
             JointRef::Revolute(idx) => {
-                let j = self.revolute_joints[idx].clone();
+                let j = self.revolute_joints[idx];
                 let (ai, bi) = (j.a, j.b);
                 let mut angular_error = 0.0f64;
                 if j.enable_limit && j.limit_state != LimitState::Inactive {
@@ -2676,18 +2830,18 @@ impl World {
                 position_error <= LINEAR_SLOP && angular_error <= ANGULAR_SLOP
             }
             JointRef::Prismatic(idx) => {
-                let j = self.prismatic_joints[idx].clone();
+                let j = self.prismatic_joints[idx];
                 let (ai, bi) = (j.a, j.b);
                 let mut linear_error = 0.0f64;
                 let angular_error;
                 let mut active = false;
                 let mut c2 = 0.0f64;
-                let r1 = self.bodies[ai]
-                    .trig
-                    .rot(j.local_anchor_a - self.bodies[ai].local_center);
-                let r2 = self.bodies[bi]
-                    .trig
-                    .rot(j.local_anchor_b - self.bodies[bi].local_center);
+                let trig_a = self.bodies[ai].trig;
+                let trig_b = self.bodies[bi].trig;
+                let angle_a = self.bodies[ai].angle;
+                let angle_b = self.bodies[bi].angle;
+                let r1 = trig_a.rot(j.local_anchor_a - self.bodies[ai].local_center);
+                let r2 = trig_b.rot(j.local_anchor_b - self.bodies[bi].local_center);
                 let center_a = self.bodies[ai].world_center();
                 let center_b = self.bodies[bi].world_center();
                 // JS: c2.x + r2X - c1.x - r1X (left to right)
@@ -2695,7 +2849,7 @@ impl World {
                     center_b.x + r2.x - center_a.x - r1.x,
                     center_b.y + r2.y - center_a.y - r1.y,
                 );
-                let axis = self.bodies[ai].trig.rot(j.local_axis_a);
+                let axis = trig_a.rot(j.local_axis_a);
                 let mut a1 = j.a1;
                 let mut a2 = j.a2;
                 if j.enable_limit {
@@ -2719,11 +2873,11 @@ impl World {
                     }
                 }
                 let local_y_axis = V2::new(-j.local_axis_a.y, j.local_axis_a.x);
-                let perp = self.bodies[ai].trig.rot(local_y_axis);
+                let perp = trig_a.rot(local_y_axis);
                 let s1 = (d.x + r1.x) * perp.y - (d.y + r1.y) * perp.x;
                 let s2 = r2.x * perp.y - r2.y * perp.x;
                 let c1x = perp.dot(d);
-                let c1y = self.bodies[bi].angle - self.bodies[ai].angle - j.reference_angle;
+                let c1y = angle_b - angle_a - j.reference_angle;
                 linear_error = linear_error.max(c1x.abs());
                 angular_error = c1y.abs();
                 let m1 = self.bodies[ai].inv_mass;
@@ -2753,20 +2907,18 @@ impl World {
                 let l2 = impulse[0] * s2 + impulse[1] + impulse[2] * a2;
                 if m1 != 0.0 || i1 != 0.0 {
                     let b = &mut self.bodies[ai];
-                    let cc = b.world_center();
-                    let aa = b.angle - i1 * l1;
-                    b.sync_from_center(V2::new(cc.x - m1 * px, cc.y - m1 * py), aa);
+                    let aa = angle_a - i1 * l1;
+                    b.sync_from_center(V2::new(center_a.x - m1 * px, center_a.y - m1 * py), aa);
                 }
                 if m2 != 0.0 || i2 != 0.0 {
                     let b = &mut self.bodies[bi];
-                    let cc = b.world_center();
-                    let aa = b.angle + i2 * l2;
-                    b.sync_from_center(V2::new(cc.x + m2 * px, cc.y + m2 * py), aa);
+                    let aa = angle_b + i2 * l2;
+                    b.sync_from_center(V2::new(center_b.x + m2 * px, center_b.y + m2 * py), aa);
                 }
                 linear_error <= LINEAR_SLOP && angular_error <= ANGULAR_SLOP
             }
             JointRef::Distance(idx) => {
-                let j = self.distance_joints[idx].clone();
+                let j = self.distance_joints[idx];
                 if j.frequency_hz > 0.0 {
                     return true;
                 }
@@ -2845,7 +2997,7 @@ impl World {
         if n == 0 {
             return;
         }
-        let mut scratch = std::mem::take(&mut self.scratch);
+        let mut scratch = std::mem::take(&mut self.scratch).expect("scratch");
         let mut saved_contacts = std::mem::take(&mut scratch.saved_contacts);
         std::mem::swap(&mut saved_contacts, &mut self.solver_contacts);
         // Reset per-contact TOI state for this step. Touching contacts stay in
@@ -2859,18 +3011,18 @@ impl World {
         // Reference `b2Contact.e_touchingFlag`: contacts already touching at
         // `Collide` (and any made touching by an earlier TOI `Update`) do not
         // fire BeginContact again.
-        for c in &saved_contacts {
+        for (saved_idx, c) in saved_contacts.iter().enumerate() {
             let key = Self::contact_key(c.a, c.fa, c.b, c.fb);
             if let Some(idx) = self.contact_record_index(key) {
                 let r = &mut self.contact_records[idx];
                 r.touching = true;
-                r.live = Some(c.clone());
+                r.live = Some(LiveContact::Saved(saved_idx));
             }
         }
         // Reference `b2World.Solve` end: `SynchronizeFixtures` for every awake
         // non-static body (newest body first, newest fixture first), then
         // `FindNewContacts` creates the contacts visible to `SolveTOI`.
-        let mut bp = std::mem::take(&mut self.broadphase);
+        let mut bp = std::mem::take(&mut self.broadphase).expect("broadphase");
         if self.auto_joint_gameplay || bp.proxies.is_empty() {
             bp.rebuild(self);
         }
@@ -2940,120 +3092,430 @@ impl World {
                 break;
             }
 
-            // Advance both bodies to the time of impact.
-            self.advance_body(ci, min_toi);
-            self.advance_body(cj, min_toi);
-
-            // Reference `minContact.Update`: re-evaluate the winning contact's
-            // manifold at the advanced transforms. If it is no longer touching
-            // the loop simply continues from the advanced state.
-            let manifold = {
-                let a = &self.bodies[ci];
-                let b = &self.bodies[cj];
-                collide_manifold(
-                    &a.fixtures[cfa],
-                    a.pos,
-                    a.trig,
-                    &b.fixtures[cfb],
-                    b.pos,
-                    b.trig,
-                )
-            };
-            // Reference clears the winning contact's `e_toiFlag` after Update.
-            self.contact_records[ridx].toi_cache = None;
-            let Some(mut fresh_manifold) = manifold else {
-                let r = &mut self.contact_records[ridx];
-                r.manifold.clear();
-                r.live = None;
-                r.touching = false;
+            if !self.solve_toi_event(
+                dt,
+                ci,
+                cfa,
+                cj,
+                cfb,
+                ridx,
+                min_toi,
+                &mut scratch,
+                &saved_contacts,
+            ) {
                 continue;
-            };
-            {
-                let r = &mut self.contact_records[ridx];
-                if !r.touching {
-                    r.touching = true;
-                    self.toi_begin_contacts.push((ci, cfa, cj, cfb));
-                }
             }
-            self.remember_manifold(ci, cfa, cj, cfb, &mut fresh_manifold);
-            let Some(min_contact) = self.make_contact(ci, cj, cfa, cfb, &fresh_manifold) else {
-                self.contact_records[ridx].live = None;
-                continue;
-            };
-            let seed = if self.bodies[min_contact.a].kind == BodyKind::Dynamic {
-                min_contact.a
-            } else {
-                min_contact.b
-            };
+            for &bi in &scratch.dynamic_island {
+                bp.synchronize_body(self, bi);
+            }
+            bp.find_new_contacts(self, &mut scratch.pairs);
+        }
+        std::mem::swap(&mut saved_contacts, &mut self.solver_contacts);
+        scratch.saved_contacts = saved_contacts;
+        self.broadphase = Some(bp);
+        self.scratch = Some(scratch);
+    }
 
-            // Live touching contacts: contacts that were touching at the start
-            // of SolveTOI (cached flag from Collide), contacts carried over from
-            // earlier TOI loops, plus the freshly updated min contact.
-            self.contact_records[ridx].live = Some(min_contact);
-            scratch.live.clear();
-            for idx in (0..self.contact_records.len()).rev() {
-                if self.contact_records[idx].live.is_some() {
-                    scratch.live.push(idx);
-                }
-            }
-
-            Scratch::reset_adj(&mut scratch.contact_adj_toi, n);
-            for (idx, &ridx) in scratch.live.iter().enumerate() {
-                let c = self.contact_records[ridx].live.as_ref().unwrap();
-                if c.a < n {
-                    scratch.contact_adj_toi[c.a].push(idx);
-                }
-                if c.b < n && c.b != c.a {
-                    scratch.contact_adj_toi[c.b].push(idx);
-                }
-            }
-            Scratch::reset_adj(&mut scratch.joint_adj_toi, n);
-            scratch.ordered_joints.clear();
-            self.ordered_joint_refs_into(&mut scratch.ordered_joints);
-            for (ji, &jr) in scratch.ordered_joints.iter().enumerate() {
-                let (a, b) = self.joint_bodies(jr);
-                if a < n {
-                    scratch.joint_adj_toi[a].push(ji);
-                }
-                if let Some(b) = b {
-                    if b < n && b != a {
-                        scratch.joint_adj_toi[b].push(ji);
+    /// Conservative swept-distance rejection for a TOI candidate pair. The
+    /// WDB dynamic bodies are centered circles, so for circle/box and
+    /// circle/circle pairs the swept path can be tested directly (exact for a
+    /// linear sweep against a static box or another linear circle). Returns
+    /// true when the pair cannot produce a TOI in the remaining sweep.
+    fn fast_toi_swept_reject(&self, oa: usize, ofa: usize, ob: usize, ofb: usize) -> bool {
+        fn segment_hits_aabb(p0: V2, p1: V2, lo: V2, hi: V2) -> bool {
+            let d = p1 - p0;
+            let mut tmin = 0.0f64;
+            let mut tmax = 1.0f64;
+            for (start, delta, min, max) in [(p0.x, d.x, lo.x, hi.x), (p0.y, d.y, lo.y, hi.y)] {
+                if delta == 0.0 {
+                    if start < min || start > max {
+                        return false;
+                    }
+                } else {
+                    let mut t1 = (min - start) / delta;
+                    let mut t2 = (max - start) / delta;
+                    if t1 > t2 {
+                        std::mem::swap(&mut t1, &mut t2);
+                    }
+                    if t1 > tmin {
+                        tmin = t1;
+                    }
+                    if t2 < tmax {
+                        tmax = t2;
+                    }
+                    if tmin > tmax {
+                        return false;
                     }
                 }
             }
-            for v in scratch.joint_adj_toi.iter_mut() {
-                v.reverse();
+            true
+        }
+        let is_centered_circle = |bi: usize, fi: usize| -> Option<f64> {
+            let b = &self.bodies[bi];
+            if b.kind != BodyKind::Dynamic || b.local_center.x != 0.0 || b.local_center.y != 0.0 {
+                return None;
             }
+            match b.fixtures[fi].shape.as_ref() {
+                LocalShape::Circle { c, r } if c.x == 0.0 && c.y == 0.0 => Some(*r),
+                _ => None,
+            }
+        };
+        let (ci, _cfi, oi, ofi, radius) = if let Some(r) = is_centered_circle(oa, ofa) {
+            (oa, ofa, ob, ofb, r)
+        } else if let Some(r) = is_centered_circle(ob, ofb) {
+            (ob, ofb, oa, ofa, r)
+        } else {
+            return false;
+        };
+        let p0 = self.bodies[ci].sweep_pos0;
+        let p1 = self.bodies[ci].sweep_end;
+        let other = &self.bodies[oi];
+        let other_fixture = &other.fixtures[ofi];
+        match other_fixture.shape.as_ref() {
+            LocalShape::Circle { c, r: other_r } => {
+                let (q0, q1) = if other.kind == BodyKind::Static {
+                    let center = other.pos + other.trig.rot(*c);
+                    (center, center)
+                } else if other.local_center.x == 0.0
+                    && other.local_center.y == 0.0
+                    && c.x == 0.0
+                    && c.y == 0.0
+                {
+                    (other.sweep_pos0, other.sweep_end)
+                } else {
+                    return false;
+                };
+                let r = radius + *other_r;
+                let start = p0 - q0;
+                let d = (p1 - q1) - start;
+                let dd = d.len_sq();
+                let t = if dd > 0.0 {
+                    (-start.dot(d) / dd).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let closest = start + d * t;
+                closest.len_sq() > r * r
+            }
+            LocalShape::Box { c, half, poly, .. } => {
+                if poly.normals.len() < 2 {
+                    return false;
+                }
+                let (origin0, origin1) = if other.kind == BodyKind::Static {
+                    (other.pos, other.pos)
+                } else {
+                    // Translating box (frozen/constant orientation) only.
+                    if other.angle.to_bits() != other.sweep_angle0.to_bits()
+                        || other.angle.to_bits() != other.sweep_end_angle.to_bits()
+                    {
+                        return false;
+                    }
+                    let offset = other.trig.rot(other.local_center);
+                    (other.sweep_pos0 - offset, other.sweep_end - offset)
+                };
+                let local = |p: V2, origin: V2| -> V2 {
+                    let q = other.trig.rot_neg(p - origin) - *c;
+                    V2::new(q.dot(poly.normals[0]), q.dot(poly.normals[1]))
+                };
+                let a0 = local(p0, origin0);
+                let a1 = local(p1, origin1);
+                let radius = radius + POLY_RADIUS;
+                let lo = V2::new(-half.x - radius, -half.y - radius);
+                let hi = V2::new(half.x + radius, half.y + radius);
+                !segment_hits_aabb(a0, a1, lo, hi)
+            }
+            _ => {
+                if other.kind != BodyKind::Static {
+                    return false;
+                }
+                let (mut lo, mut hi) = match other_fixture.static_aabb {
+                    Some(aabb) => aabb,
+                    None => other_fixture.shape.aabb_with_trig(
+                        other.pos,
+                        other.angle,
+                        other.trig.cos,
+                        other.trig.sin,
+                    ),
+                };
+                lo -= V2::new(radius, radius);
+                hi += V2::new(radius, radius);
+                !segment_hits_aabb(p0, p1, lo, hi)
+            }
+        }
+    }
 
-            // Build the TOI island with a FIFO queue, matching
-            // `b2World.SolveTOI` (dynamic bodies expand contacts and joints;
-            // non-dynamic bodies are leaves).
-            Scratch::reset_flags(&mut scratch.visited, n, false);
-            scratch.queue.clear();
-            scratch.island.clear();
-            scratch.island_contacts.clear();
-            scratch.island_joints.clear();
-            Scratch::reset_flags(&mut scratch.used, scratch.live.len(), false);
-            Scratch::reset_flags(&mut scratch.joint_used, scratch.ordered_joints.len(), false);
-            scratch.visited[seed] = true;
-            scratch.queue.push_back(seed);
-            while let Some(k) = scratch.queue.pop_front() {
-                scratch.island.push(k);
-                if self.bodies[k].kind != BodyKind::Dynamic {
+    /// Fast-engine continuous collision for the WDB map in teams-enabled
+    /// grapple mode. Dynamic bodies are the player discs, the deathball and
+    /// the floor bodies. Non-dynamic contacts are skipped, and the swept
+    /// distance prune avoids full GJK TOI queries for unreachable pairs.
+    fn solve_fast_toi(&mut self, dt: f64) {
+        if !self
+            .bodies
+            .iter()
+            .any(|b| b.kind == BodyKind::Dynamic && !b.is_arrow)
+        {
+            return;
+        }
+        let mut scratch = std::mem::take(&mut self.scratch).expect("scratch");
+        let mut saved_contacts = std::mem::take(&mut scratch.saved_contacts);
+        std::mem::swap(&mut saved_contacts, &mut self.solver_contacts);
+        for r in &mut self.contact_records {
+            r.touching = false;
+            r.live = None;
+            r.toi_cache = None;
+        }
+        for (saved_idx, c) in saved_contacts.iter().enumerate() {
+            let key = Self::contact_key(c.a, c.fa, c.b, c.fb);
+            if let Some(idx) = self.contact_record_index(key) {
+                let r = &mut self.contact_records[idx];
+                r.touching = true;
+                r.live = Some(LiveContact::Saved(saved_idx));
+            }
+        }
+        let mut bp = std::mem::take(&mut self.broadphase).expect("broadphase");
+        if self.auto_joint_gameplay || bp.proxies.is_empty() {
+            bp.rebuild(self);
+        }
+        for bi in (0..self.bodies.len()).rev() {
+            bp.synchronize_body(self, bi);
+        }
+        bp.find_new_contacts(self, &mut scratch.pairs);
+        for _loop in 0..100 {
+            let mut min_toi = 1.0f64;
+            let mut best: Option<(usize, usize, usize, usize, usize)> = None;
+            for ridx in (0..self.contact_records.len()).rev() {
+                let (oa, ofa, ob, ofb) = self.contact_records[ridx].orient;
+                let ba = &self.bodies[oa];
+                let bb = &self.bodies[ob];
+                let a_dyn = ba.kind == BodyKind::Dynamic;
+                let b_dyn = bb.kind == BodyKind::Dynamic;
+                if !a_dyn && !b_dyn {
                     continue;
                 }
-                for &lidx in &scratch.contact_adj_toi[k] {
-                    if scratch.used[lidx] {
+                if !self.fixture_pair_allowed(oa, &ba.fixtures[ofa], ob, &bb.fixtures[ofb]) {
+                    continue;
+                }
+                if a_dyn && b_dyn && !ba.bullet && !bb.bullet {
+                    continue;
+                }
+                let toi = if let Some(cached) = self.contact_records[ridx].toi_cache {
+                    cached
+                } else {
+                    if self.fast_toi_swept_reject(oa, ofa, ob, ofb) {
+                        self.contact_records[ridx].toi_cache = Some(1.0);
                         continue;
                     }
-                    scratch.used[lidx] = true;
-                    let ridx = scratch.live[lidx];
-                    let (ca, cb) = {
-                        let c = self.contact_records[ridx].live.as_ref().unwrap();
-                        (c.a, c.b)
+                    let t0 = if ba.sweep_t0 < bb.sweep_t0 {
+                        let t0 = bb.sweep_t0;
+                        self.sweep_advance(oa, t0);
+                        t0
+                    } else if bb.sweep_t0 < ba.sweep_t0 {
+                        let t0 = ba.sweep_t0;
+                        self.sweep_advance(ob, t0);
+                        t0
+                    } else {
+                        ba.sweep_t0
                     };
-                    scratch.island_contacts.push(ridx);
-                    let other = if ca == k { cb } else { ca };
+                    let raw = compute_toi_pair_fast(&self.bodies[oa], ofa, &self.bodies[ob], ofb);
+                    let mut val = raw;
+                    if raw > 0.0 && raw < 1.0 {
+                        val = (1.0 - raw) * t0 + raw;
+                        if val > 1.0 {
+                            val = 1.0;
+                        }
+                    }
+                    self.contact_records[ridx].toi_cache = Some(val);
+                    val
+                };
+                if toi > JS_MIN_VALUE && toi < min_toi {
+                    min_toi = toi;
+                    best = Some((oa, ofa, ob, ofb, ridx));
+                }
+            }
+            let Some((ci, cfa, cj, cfb, ridx)) = best else {
+                break;
+            };
+            if 1.0 - 100.0 * JS_MIN_VALUE < min_toi {
+                break;
+            }
+            if self.solve_toi_event(
+                dt,
+                ci,
+                cfa,
+                cj,
+                cfb,
+                ridx,
+                min_toi,
+                &mut scratch,
+                &saved_contacts,
+            ) {
+                for &bi in &scratch.dynamic_island {
+                    bp.synchronize_body(self, bi);
+                }
+                bp.find_new_contacts(self, &mut scratch.pairs);
+            }
+        }
+        std::mem::swap(&mut saved_contacts, &mut self.solver_contacts);
+        scratch.saved_contacts = saved_contacts;
+        self.broadphase = Some(bp);
+        self.scratch = Some(scratch);
+    }
+
+    /// Resolve one continuous-collision event at `min_toi`. Returns false
+    /// when the contact stopped touching after advancing (caller continues).
+    #[allow(clippy::too_many_arguments)]
+    fn solve_toi_event(
+        &mut self,
+        dt: f64,
+        ci: usize,
+        cfa: usize,
+        cj: usize,
+        cfb: usize,
+        ridx: usize,
+        min_toi: f64,
+        scratch: &mut Scratch,
+        saved_contacts: &[Contact],
+    ) -> bool {
+        let n = self.bodies.len();
+        // Advance both bodies to the time of impact.
+        self.advance_body(ci, min_toi);
+        self.advance_body(cj, min_toi);
+
+        // Reference `minContact.Update`: re-evaluate the winning contact's
+        // manifold at the advanced transforms. If it is no longer touching
+        // the loop simply continues from the advanced state.
+        let manifold = {
+            let a = &self.bodies[ci];
+            let b = &self.bodies[cj];
+            collide_manifold(
+                &a.fixtures[cfa],
+                a.pos,
+                a.trig,
+                &b.fixtures[cfb],
+                b.pos,
+                b.trig,
+            )
+        };
+        // Reference clears the winning contact's `e_toiFlag` after Update.
+        self.contact_records[ridx].toi_cache = None;
+        let Some(mut fresh_manifold) = manifold else {
+            let r = &mut self.contact_records[ridx];
+            r.manifold.clear();
+            r.live = None;
+            r.touching = false;
+            return false;
+        };
+        {
+            let r = &mut self.contact_records[ridx];
+            if !r.touching {
+                r.touching = true;
+                self.toi_begin_contacts.push((ci, cfa, cj, cfb));
+            }
+        }
+        self.remember_manifold(ci, cfa, cj, cfb, &mut fresh_manifold);
+        let Some(min_contact) = self.make_contact(ci, cj, cfa, cfb, &fresh_manifold) else {
+            self.contact_records[ridx].live = None;
+            return false;
+        };
+        let seed = if self.bodies[min_contact.a].kind == BodyKind::Dynamic {
+            min_contact.a
+        } else {
+            min_contact.b
+        };
+
+        // Live touching contacts: contacts that were touching at the start
+        // of SolveTOI (cached flag from Collide), contacts carried over from
+        // earlier TOI loops, plus the freshly updated min contact.
+        self.contact_records[ridx].live = Some(LiveContact::Owned(min_contact));
+        scratch.live.clear();
+        for idx in (0..self.contact_records.len()).rev() {
+            if self.contact_records[idx].live.is_some() {
+                scratch.live.push(idx);
+            }
+        }
+
+        Scratch::reset_adj(&mut scratch.contact_adj_toi, n);
+        for (idx, &ridx) in scratch.live.iter().enumerate() {
+            let c = match self.contact_records[ridx].live.as_ref().unwrap() {
+                LiveContact::Saved(i) => &saved_contacts[*i],
+                LiveContact::Owned(c) => c,
+            };
+            if c.a < n {
+                scratch.contact_adj_toi[c.a].push(idx);
+            }
+            if c.b < n && c.b != c.a {
+                scratch.contact_adj_toi[c.b].push(idx);
+            }
+        }
+        Scratch::reset_adj(&mut scratch.joint_adj_toi, n);
+        scratch.ordered_joints.clear();
+        self.ordered_joint_refs_into(&mut scratch.ordered_joints);
+        for (ji, &jr) in scratch.ordered_joints.iter().enumerate() {
+            let (a, b) = self.joint_bodies(jr);
+            if a < n {
+                scratch.joint_adj_toi[a].push(ji);
+            }
+            if let Some(b) = b {
+                if b < n && b != a {
+                    scratch.joint_adj_toi[b].push(ji);
+                }
+            }
+        }
+        for v in scratch.joint_adj_toi.iter_mut() {
+            v.reverse();
+        }
+
+        // Build the TOI island with a FIFO queue, matching
+        // `b2World.SolveTOI` (dynamic bodies expand contacts and joints;
+        // non-dynamic bodies are leaves).
+        Scratch::reset_flags(&mut scratch.visited, n, false);
+        scratch.queue.clear();
+        scratch.island.clear();
+        scratch.island_contacts.clear();
+        scratch.island_joints.clear();
+        Scratch::reset_flags(&mut scratch.used, scratch.live.len(), false);
+        Scratch::reset_flags(&mut scratch.joint_used, scratch.ordered_joints.len(), false);
+        scratch.visited[seed] = true;
+        scratch.queue.push_back(seed);
+        while let Some(k) = scratch.queue.pop_front() {
+            scratch.island.push(k);
+            if self.bodies[k].kind != BodyKind::Dynamic {
+                continue;
+            }
+            for &lidx in &scratch.contact_adj_toi[k] {
+                if scratch.used[lidx] {
+                    continue;
+                }
+                scratch.used[lidx] = true;
+                let ridx = scratch.live[lidx];
+                let (ca, cb) = {
+                    let c = match self.contact_records[ridx].live.as_ref().unwrap() {
+                        LiveContact::Saved(i) => &saved_contacts[*i],
+                        LiveContact::Owned(c) => c,
+                    };
+                    (c.a, c.b)
+                };
+                scratch.island_contacts.push(ridx);
+                let other = if ca == k { cb } else { ca };
+                if scratch.visited[other] {
+                    continue;
+                }
+                scratch.visited[other] = true;
+                if self.bodies[other].kind != BodyKind::Static {
+                    self.advance_body(other, min_toi);
+                }
+                scratch.queue.push_back(other);
+            }
+            for &ji in &scratch.joint_adj_toi[k] {
+                if scratch.joint_used[ji] {
+                    continue;
+                }
+                let jr = scratch.ordered_joints[ji];
+                let (ja, jb) = self.joint_bodies(jr);
+                let other = if ja == k { jb } else { Some(ja) };
+                scratch.joint_used[ji] = true;
+                scratch.island_joints.push(jr);
+                if let Some(other) = other {
                     if scratch.visited[other] {
                         continue;
                     }
@@ -3063,150 +3525,123 @@ impl World {
                     }
                     scratch.queue.push_back(other);
                 }
-                for &ji in &scratch.joint_adj_toi[k] {
-                    if scratch.joint_used[ji] {
-                        continue;
-                    }
-                    let jr = scratch.ordered_joints[ji];
-                    let (ja, jb) = self.joint_bodies(jr);
-                    let other = if ja == k { jb } else { Some(ja) };
-                    scratch.joint_used[ji] = true;
-                    scratch.island_joints.push(jr);
-                    if let Some(other) = other {
-                        if scratch.visited[other] {
-                            continue;
-                        }
-                        scratch.visited[other] = true;
-                        if self.bodies[other].kind != BodyKind::Static {
-                            self.advance_body(other, min_toi);
-                        }
-                        scratch.queue.push_back(other);
-                    }
-                }
             }
-
-            // Re-initialize constraints from each contact's stored manifold at
-            // the island's current transforms (order preserved).
-            scratch.contacts_buf.clear();
-            for &ridx in &scratch.island_contacts {
-                let base = self.contact_records[ridx].live.as_ref().unwrap();
-                if let Some(c) = self.rebuild_contact(base) {
-                    scratch.contacts_buf.push(c);
-                }
-            }
-            // Reference `b2Island.SolveTOI` does not call
-            // `b2ContactSolver.InitVelocityConstraints`; contact points keep the
-            // impulses captured by `Initialize` from the persistent manifolds.
-            std::mem::swap(&mut scratch.contacts_buf, &mut self.solver_contacts);
-            let sub_dt = (1.0 - min_toi) * dt;
-            // Reference `b2Island.SolveTOI` calls each joint's
-            // `InitVelocityConstraints(subStep)` with `warmStarting = false`,
-            // which zeroes accumulated impulses.
-            self.reset_joints();
-            self.init_joint_velocities(sub_dt);
-            // Velocity iterations (Box2D SolveTOI: contacts first, then joints).
-            let vi_count = self.velocity_iterations;
-            for _vi in 0..vi_count {
-                for ci in 0..self.solver_contacts.len() {
-                    self.solve_contact_velocity(ci);
-                }
-                for &jr in &scratch.island_joints {
-                    self.solve_joint_velocity(jr, sub_dt);
-                }
-            }
-            if sub_dt > 0.0 {
-                for &bi in &scratch.island {
-                    let b = &mut self.bodies[bi];
-                    if b.kind == BodyKind::Static {
-                        continue;
-                    }
-                    let inv_dt = 1.0 / sub_dt;
-                    let tx = sub_dt * b.vel.x;
-                    let ty = sub_dt * b.vel.y;
-                    const MAX_TRANSLATION_SQ: f64 = 4.0;
-                    if tx * tx + ty * ty > MAX_TRANSLATION_SQ {
-                        b.vel = b.vel.normalized() * (2.0 * inv_dt);
-                    }
-                    let rot = sub_dt * b.ang_vel;
-                    const MAX_ROT_SQ: f64 =
-                        (std::f64::consts::PI * 0.5) * (std::f64::consts::PI * 0.5);
-                    if rot * rot > MAX_ROT_SQ {
-                        let max_ang = (std::f64::consts::PI * 0.5) * inv_dt;
-                        b.ang_vel = if b.ang_vel < 0.0 { -max_ang } else { max_ang };
-                    }
-                    b.sweep_pos0 = b.sweep_end;
-                    b.sweep_angle0 = b.sweep_end_angle;
-                    b.sweep_end = b.sweep_end + b.vel * sub_dt;
-                    b.sweep_end_angle = b.sweep_end_angle + b.ang_vel * sub_dt;
-                    let (c, a) = (b.sweep_end, b.sweep_end_angle);
-                    b.sync_from_center(c, a);
-                }
-                // Position iterations (Box2D: 6, contacts 0.75, joints 0.2,
-                // contacts then joints, early exit).
-                let pi_count = self.position_iterations;
-                for _ in 0..pi_count {
-                    let mut contacts_ok = true;
-                    for ci in 0..self.solver_contacts.len() {
-                        if self.solve_contact_position(ci, 0.75) <= -1.5 * LINEAR_SLOP {
-                            contacts_ok = false;
-                        }
-                    }
-                    let mut joints_ok = true;
-                    for &jr in &scratch.island_joints {
-                        if !self.solve_joint_position(jr) {
-                            joints_ok = false;
-                        }
-                    }
-                    if contacts_ok && joints_ok {
-                        break;
-                    }
-                }
-                for ci in 0..self.solver_contacts.len() {
-                    let pi = self.post_impulse_for(ci);
-                    self.post_impulses.push(pi);
-                }
-                for &bi in &scratch.island {
-                    let b = &mut self.bodies[bi];
-                    let c = b.world_center();
-                    b.sweep_end = c;
-                    b.sweep_end_angle = b.angle;
-                }
-            }
-
-            // Reference clears `e_toiFlag` for every contact attached to a
-            // dynamic body in the solved island.
-            scratch.dynamic_island.clear();
-            scratch.dynamic_island.extend(
-                scratch
-                    .island
-                    .iter()
-                    .copied()
-                    .filter(|&bi| self.bodies[bi].kind == BodyKind::Dynamic),
-            );
-            let dynamic_island = &scratch.dynamic_island;
-            for r in &mut self.contact_records {
-                if r.toi_cache.is_some()
-                    && dynamic_island
-                        .iter()
-                        .any(|&bi| bi == r.key.0 || bi == r.key.2)
-                {
-                    r.toi_cache = None;
-                }
-            }
-            self.solver_contacts.clear();
-            // Reference SolveTOI end: synchronize the island's dynamic bodies
-            // (in island body order) and run `FindNewContacts` for the next
-            // iteration.
-            for &bi in dynamic_island {
-                bp.synchronize_body(self, bi);
-            }
-            bp.find_new_contacts(self, &mut scratch.pairs);
         }
-        std::mem::swap(&mut saved_contacts, &mut self.solver_contacts);
-        scratch.saved_contacts = saved_contacts;
-        self.broadphase = bp;
-        self.scratch = scratch;
+
+        // Re-initialize constraints from each contact's stored manifold at
+        // the island's current transforms (order preserved).
+        scratch.contacts_buf.clear();
+        for &ridx in &scratch.island_contacts {
+            let base = match self.contact_records[ridx].live.as_ref().unwrap() {
+                LiveContact::Saved(i) => &saved_contacts[*i],
+                LiveContact::Owned(c) => c,
+            };
+            if let Some(c) = self.rebuild_contact(base) {
+                scratch.contacts_buf.push(c);
+            }
+        }
+        // Reference `b2Island.SolveTOI` does not call
+        // `b2ContactSolver.InitVelocityConstraints`; contact points keep the
+        // impulses captured by `Initialize` from the persistent manifolds.
+        std::mem::swap(&mut scratch.contacts_buf, &mut self.solver_contacts);
+        let sub_dt = (1.0 - min_toi) * dt;
+        // Reference `b2Island.SolveTOI` calls each joint's
+        // `InitVelocityConstraints(subStep)` with `warmStarting = false`,
+        // which zeroes accumulated impulses.
+        self.reset_joints();
+        self.init_joint_velocities(sub_dt);
+        // Velocity iterations (Box2D SolveTOI: contacts first, then joints).
+        let vi_count = self.velocity_iterations;
+        for _vi in 0..vi_count {
+            for ci in 0..self.solver_contacts.len() {
+                self.solve_contact_velocity(ci);
+            }
+            for &jr in &scratch.island_joints {
+                self.solve_joint_velocity(jr, sub_dt);
+            }
+        }
+        if sub_dt > 0.0 {
+            for &bi in &scratch.island {
+                let b = &mut self.bodies[bi];
+                if b.kind == BodyKind::Static {
+                    continue;
+                }
+                let inv_dt = 1.0 / sub_dt;
+                let tx = sub_dt * b.vel.x;
+                let ty = sub_dt * b.vel.y;
+                const MAX_TRANSLATION_SQ: f64 = 4.0;
+                if tx * tx + ty * ty > MAX_TRANSLATION_SQ {
+                    b.vel = b.vel.normalized() * (2.0 * inv_dt);
+                }
+                let rot = sub_dt * b.ang_vel;
+                const MAX_ROT_SQ: f64 = (std::f64::consts::PI * 0.5) * (std::f64::consts::PI * 0.5);
+                if rot * rot > MAX_ROT_SQ {
+                    let max_ang = (std::f64::consts::PI * 0.5) * inv_dt;
+                    b.ang_vel = if b.ang_vel < 0.0 { -max_ang } else { max_ang };
+                }
+                b.sweep_pos0 = b.sweep_end;
+                b.sweep_angle0 = b.sweep_end_angle;
+                b.sweep_end = b.sweep_end + b.vel * sub_dt;
+                b.sweep_end_angle = b.sweep_end_angle + b.ang_vel * sub_dt;
+                let (c, a) = (b.sweep_end, b.sweep_end_angle);
+                b.sync_from_center(c, a);
+            }
+            // Position iterations (Box2D: 6, contacts 0.75, joints 0.2,
+            // contacts then joints, early exit).
+            let pi_count = self.position_iterations;
+            for _ in 0..pi_count {
+                let mut contacts_ok = true;
+                for ci in 0..self.solver_contacts.len() {
+                    if self.solve_contact_position(ci, 0.75) <= -1.5 * LINEAR_SLOP {
+                        contacts_ok = false;
+                    }
+                }
+                let mut joints_ok = true;
+                for &jr in &scratch.island_joints {
+                    if !self.solve_joint_position(jr) {
+                        joints_ok = false;
+                    }
+                }
+                if contacts_ok && joints_ok {
+                    break;
+                }
+            }
+            for ci in 0..self.solver_contacts.len() {
+                let pi = self.post_impulse_for(ci);
+                self.post_impulses.push(pi);
+            }
+            for &bi in &scratch.island {
+                let b = &mut self.bodies[bi];
+                let c = b.world_center();
+                b.sweep_end = c;
+                b.sweep_end_angle = b.angle;
+            }
+        }
+
+        // Reference clears `e_toiFlag` for every contact attached to a
+        // dynamic body in the solved island.
+        scratch.dynamic_island.clear();
+        scratch.dynamic_island.extend(
+            scratch
+                .island
+                .iter()
+                .copied()
+                .filter(|&bi| self.bodies[bi].kind == BodyKind::Dynamic),
+        );
+        let dynamic_island = &scratch.dynamic_island;
+        for r in &mut self.contact_records {
+            if r.toi_cache.is_some()
+                && dynamic_island
+                    .iter()
+                    .any(|&bi| bi == r.key.0 || bi == r.key.2)
+            {
+                r.toi_cache = None;
+            }
+        }
+        self.solver_contacts.clear();
+        true
     }
+
     /// Reference `b2Sweep.Advance`: align the sweep start to fraction `t`
     /// without discarding the sweep end center/angle.
     fn sweep_advance(&mut self, bi: usize, t: f64) {

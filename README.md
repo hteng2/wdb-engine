@@ -9,7 +9,6 @@ create-new-state / step simulation.
 ```
 src/
 ├── lib.rs                    crate exports (`game`)
-├── bin/bonk_bench.rs         WDB simulation benchmark
 └── game/
     ├── mod.rs
     ├── map.rs                map model (JSON + decoded maps)
@@ -18,8 +17,7 @@ src/
     │   ├── mod.rs            world API, solver driver, dynamic tree
     │   ├── world.rs          bodies/fixtures/joints/contacts/TOI
     │   ├── geometry.rs       shapes, clipping, GJK/TOI
-    │   ├── map_build.rs      map → Box2D world translation
-    │   └── tests.rs
+    │   └── map_build.rs      map → Box2D world translation
     └── simulation/           direct port of reference GameState
         ├── mod.rs            state schema, inputs, dispatch
         ├── init.rs           createNewState
@@ -27,29 +25,39 @@ src/
         ├── step_core.rs      typed per-tick simulation (no JSON in hot path)
         ├── runtime.rs        persistent Simulation + round reset driver
         ├── step.rs           shared runtime structs + serialized-state adapter
-        ├── football.rs       reference football PhysicsEngine
         ├── rays.rs           ray helpers
         ├── typed.rs          typed persistent map-only simulator (MapSim)
-        ├── map_json.rs       map → reference JSON normalization helpers
-        ├── refcheck.rs       reference metric assertions
-        └── tests.rs
+        └── map_json.rs       map → reference JSON normalization helpers
+benches/
+├── bonk_bench.rs             WDB simulation benchmark
+├── fast_mismatch.rs          exact vs fast accuracy/throughput comparison
+├── replay_bench.rs           replay accuracy + throughput check
+└── replay_throughput.rs      replay throughput grouped by team size
+tests/
+├── physics.rs                physics engine integration tests
+├── refcheck.rs               reference metric assertions
+└── simulation.rs             simulation parity / scenario tests
 examples/
 └── long_parity.rs            checkpoint parity checker
 work/                         JS reference harnesses, checkpoints, map fixtures
-maps/                         official map JSON files
 docs/                         map format / parity notes
+API.md                        simulation API and 60-step rollout examples
+NOTES.md                      engine/physics findings and optimization notes
 ```
 
 ## Run
 
 ```sh
-cargo build --release --offline --bin bonk-bench
-./target/release/bonk-bench --player-suite
+cargo bench --offline --bench bonk_bench -- --player-suite
 
 # single benchmark
-./target/release/bonk-bench --blue 2 --red 2 --ticks 120000 --allocs
+cargo bench --offline --bench bonk_bench -- --blue 2 --red 2 --ticks 120000 --allocs
 
-cargo test --offline --lib
+# replay accuracy and throughput grouped by team size (reads replays/)
+cargo bench --offline --bench replay_bench
+cargo bench --offline --bench replay_throughput
+
+cargo test --offline
 ```
 
 Parity against the reference JS engine:

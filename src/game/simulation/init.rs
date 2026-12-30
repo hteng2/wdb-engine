@@ -46,13 +46,6 @@ pub(super) fn set(obj: &mut Value, k: &str, val: Value) {
     }
 }
 
-pub(super) fn as_array(v: &Value, k: &str) -> Vec<Value> {
-    v.get(k)
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default()
-}
-
 pub(super) fn norm_exact(v: V2) -> V2 {
     let l = (v.x * v.x + v.y * v.y).sqrt();
     if l > 0.0 {

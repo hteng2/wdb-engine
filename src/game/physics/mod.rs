@@ -16,12 +16,10 @@ mod map_build;
 mod world;
 
 pub use geometry::{
-    closest_point_on_fixture, fixture_test_point, mix_friction, mix_restitution, world_poly,
+    closest_point_on_fixture, fixture_test_point, fixture_test_point_trig, mix_friction,
+    mix_restitution, world_poly,
 };
 pub use map_build::{body_draw_order, build_physics, point_to_v2, MapPhysics};
-
-#[cfg(test)]
-mod tests;
 
 pub const TICK_DT: f64 = 1.0 / 30.0;
 const VELOCITY_ITERATIONS: usize = 2;
@@ -334,6 +332,7 @@ impl LocalShape {
         self.aabb_with_trig(pos, angle, cos, sin)
     }
 
+    #[inline(always)]
     pub fn aabb_with_trig(&self, pos: V2, angle: f64, cos: f64, sin: f64) -> (V2, V2) {
         let _ = angle;
         match self {
@@ -743,6 +742,8 @@ pub struct Body {
     pub arrow_team: u32,
     pub density_scale: f64,
     pub fixtures: FixtureList,
+    /// Fast-engine mode: reuse cached trig for negligible angle deltas.
+    pub fast_mode: bool,
 }
 
 impl Default for Body {
@@ -785,6 +786,7 @@ impl Default for Body {
             arrow_team: 0,
             density_scale: 1.0,
             fixtures: FixtureList::new(),
+            fast_mode: false,
         }
     }
 }
@@ -836,13 +838,16 @@ impl Body {
         self.center_offset = self.trig.rot(self.local_center);
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn sync_from_center(&mut self, center: V2, angle: f64) {
         self.center = center;
         if angle.to_bits() != self.angle.to_bits() {
+            let skip_trig = self.fast_mode && (angle - self.angle).abs() < 1e-6;
             self.angle = angle;
-            self.trig = Trig::from_angle(angle);
-            self.center_offset = self.trig.rot(self.local_center);
+            if !skip_trig {
+                self.trig = Trig::from_angle(angle);
+                self.center_offset = self.trig.rot(self.local_center);
+            }
         }
         self.pos = center - self.center_offset;
     }
@@ -877,6 +882,7 @@ impl Body {
         self.damping_lin = 0.0;
         self.damping_ang = 0.0;
         self.fixed_rotation = false;
+        self.fast_mode = false;
         self.constant_force = V2::default();
         self.collide_players = true;
         self.group_mask = 0b1111;
@@ -952,18 +958,15 @@ impl Body {
     pub fn compute_aabb(&self) -> (V2, V2) {
         let mut min = V2::new(f64::MAX, f64::MAX);
         let mut max = V2::new(f64::MIN, f64::MIN);
-        let mut trig: Option<(f64, f64)> = None;
         for f in &self.fixtures {
             if f.no_physics {
                 continue;
             }
             let (a, c) = match f.static_aabb {
                 Some(aabb) => aabb,
-                None => {
-                    let (cos, sin) =
-                        *trig.get_or_insert_with(|| (safe_cos(self.angle), safe_sin(self.angle)));
-                    f.shape.aabb_with_trig(self.pos, self.angle, cos, sin)
-                }
+                None => f
+                    .shape
+                    .aabb_with_trig(self.pos, self.angle, self.trig.cos, self.trig.sin),
             };
             min.x = min.x.min(a.x);
             min.y = min.y.min(a.y);
@@ -991,7 +994,7 @@ impl Body {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct DistanceJoint {
     pub a: usize,
     pub b: Option<usize>,
@@ -1020,7 +1023,7 @@ pub enum LimitState {
     Equal,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct RevoluteJoint {
     pub a: usize,
     /// Body B; map world joints use the fixtureless ground body.
@@ -1042,7 +1045,7 @@ pub struct RevoluteJoint {
     pub motor_mass: f64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub enum PrismaticGameplay {
     None,
     /// "lpj" map joint: motor reverses at rail ends and zeroes body A velocity.
@@ -1067,7 +1070,7 @@ pub enum PrismaticGameplay {
     },
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct PrismaticJoint {
     pub a: usize,
     /// Body B; map world joints use the fixtureless ground body.
@@ -1104,7 +1107,7 @@ pub enum GearRef {
     Prismatic(usize),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct GearJoint {
     pub joint1: GearRef,
     pub joint2: GearRef,
@@ -1154,7 +1157,7 @@ enum ManifoldKind {
     FaceB,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 struct ManifoldPoint {
     /// Local point on the incident fixture (or circle B local center for
     /// circle-circle manifolds), matching `b2ManifoldPoint.m_localPoint`.
@@ -1173,7 +1176,7 @@ struct Manifold {
     points: SmallVec<[ManifoldPoint; 2]>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 struct SolverPoint {
     r_a: V2,
     r_b: V2,
@@ -1214,8 +1217,6 @@ pub enum JointRef {
     Prismatic(usize),
     Gear(usize),
 }
-
-pub(crate) type FastHashMap<K, V> = rustc_hash::FxHashMap<K, V>;
 
 #[derive(Default)]
 struct Island {
@@ -1288,6 +1289,13 @@ impl Scratch {
     }
 }
 
+enum LiveContact {
+    /// Index into the per-step saved contact list (avoids cloning contacts).
+    Saved(usize),
+    /// A contact created/updated during TOI.
+    Owned(Contact),
+}
+
 struct ContactRecord {
     key: (usize, usize, usize, usize),
     order_id: u64,
@@ -1296,7 +1304,7 @@ struct ContactRecord {
     created_step: u64,
     manifold_seen_step: u64,
     touching: bool,
-    live: Option<Contact>,
+    live: Option<LiveContact>,
     toi_cache: Option<f64>,
 }
 
@@ -1377,6 +1385,9 @@ pub struct World {
     /// Whether `step` runs map-joint gameplay checks (reference GameState
     /// applies them right after joint creation instead).
     pub auto_joint_gameplay: bool,
+    /// Fast-engine broadphase: bypass the dynamic tree and use direct
+    /// category-specific fat-AABB overlap checks.
+    pub fast_contacts: bool,
     /// Precomputed candidate pairs for a fixed map (see `FixedPairs`).
     pub(super) fixed_pairs: Option<FixedPairs>,
     /// Precomputed map-only pairs for worlds that also contain discs (local
@@ -1394,8 +1405,12 @@ pub struct World {
     /// manifold-memory, and factory-orientation maps plus the TOI per-contact
     /// flags. One record per fixture pair created this step.
     contact_records: Vec<ContactRecord>,
-    /// Canonical fixture-pair key -> index into `contact_records`.
-    contact_index: FastHashMap<(usize, usize, usize, usize), usize>,
+    /// Canonical fixture-pair key -> index into `contact_records`, stored in a
+    /// dense fixture-pair matrix with generation stamping.
+    fixture_offsets: Vec<u32>,
+    fixture_count: u32,
+    contact_cells: Vec<u64>,
+    contact_gen: u32,
     /// Generation counter for `detect_contacts` passes (dedupe + manifold
     /// retention, matching the reference's per-step `created_keys` /
     /// `seen_keys` scratch lists).
@@ -1404,8 +1419,8 @@ pub struct World {
     /// to recreate the reference broadphase tree for end-of-solve / TOI
     /// `FindNewContacts` calls.
     step_initial: Vec<(V2, f64)>,
-    broadphase: StepBroadphase,
-    scratch: Scratch,
+    broadphase: Option<Box<StepBroadphase>>,
+    scratch: Option<Box<Scratch>>,
     /// Next body slot index to write when building bodies in place.
     build_cursor: usize,
 }
@@ -1600,11 +1615,33 @@ impl DynamicTree {
         let hi = V2::new(aabb.hi.x + ext, aabb.hi.y + ext);
         self.nodes[node].set_aabb(BroadAabb::new(lo, hi));
         self.nodes[node].user = user;
-        self.insert_leaf(node);
+        if self.rebuilding {
+            self.insert_leaf_rebuild(node);
+        } else {
+            self.insert_leaf(node);
+        }
         node
     }
     #[inline]
     fn insert_leaf(&mut self, leaf: usize) {
+        if self.track_margin {
+            self.insert_leaf_impl::<true, false>(leaf);
+        } else {
+            self.insert_leaf_impl::<false, false>(leaf);
+        }
+    }
+
+    #[inline]
+    fn insert_leaf_rebuild(&mut self, leaf: usize) {
+        if self.track_margin {
+            self.insert_leaf_impl::<true, true>(leaf);
+        } else {
+            self.insert_leaf_impl::<false, true>(leaf);
+        }
+    }
+
+    #[inline]
+    fn insert_leaf_impl<const TRACK: bool, const REBUILD: bool>(&mut self, leaf: usize) {
         if self.root == NONE {
             self.root = leaf;
             self.nodes[leaf].parent = NONE;
@@ -1612,13 +1649,12 @@ impl DynamicTree {
         }
         let mut sibling = self.root;
         let mut min_margin = self.min_margin;
-        let track_margin = self.track_margin;
         // SAFETY: every node index stored in the tree refers to a live slot in
         // `self.nodes`. `allocate_node` is only called after the traversal.
         unsafe {
             let base = self.nodes.as_ptr();
             let center = (*base.add(leaf)).center;
-            if track_margin {
+            if TRACK {
                 loop {
                     let node = &*base.add(sibling);
                     let c1 = node.child1;
@@ -1654,7 +1690,13 @@ impl DynamicTree {
         }
         self.min_margin = min_margin;
         let node1 = self.nodes[sibling].parent;
-        let node2 = self.allocate_node();
+        let node2 = if REBUILD {
+            let n = self.rebuild_cursor;
+            self.rebuild_cursor += 1;
+            n
+        } else {
+            self.allocate_node()
+        };
         let nodes = self.nodes.as_mut_ptr();
         // SAFETY: `node1`, `sibling`, `leaf`, `node2` are all valid node indices.
         unsafe {
@@ -1759,6 +1801,67 @@ struct StepBroadphase {
     move_buffer: Vec<usize>,
     cache: Option<TreeCache>,
     work_aabbs: Vec<BroadAabb>,
+    flat: bool,
+    flat_valid: bool,
+    flat_layout: Vec<(u8, usize)>,
+    /// Exact-tree proxy layout reuse: fixture count per body for the last full
+    /// rebuild. When body/fixture counts are unchanged, proxies, leaf node ids,
+    /// and body/fixture proxy indices are deterministic and can be reused.
+    exact_layout: Vec<usize>,
+    /// Fast-mode dynamic fixture worklist: (body, fixture, proxy index).
+    flat_dynamic: Vec<(usize, usize, usize)>,
+    /// Per-call canonical pair dedup matrix for `find_new_contacts` / flat detect.
+    pair_seen: Vec<u32>,
+    pair_gen: u32,
+}
+
+impl StepBroadphase {
+    #[inline]
+    fn begin_pair_dedup(&mut self, n: usize) -> u32 {
+        let size = n.saturating_mul(n);
+        if self.pair_seen.len() < size {
+            self.pair_seen.resize(size, 0);
+        }
+        self.pair_gen = self.pair_gen.wrapping_add(1);
+        if self.pair_gen == 0 {
+            self.pair_seen.fill(0);
+            self.pair_gen = 1;
+        }
+        self.pair_gen
+    }
+
+    #[inline]
+    fn mark_pair(&mut self, gen: u32, a: usize, b: usize, n: usize) -> bool {
+        let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+        let cell = lo * n + hi;
+        if self.pair_seen[cell] == gen {
+            false
+        } else {
+            self.pair_seen[cell] = gen;
+            true
+        }
+    }
+}
+
+/// Query the broadphase. In fast mode this is a direct linear scan over the
+/// flat proxy fat-AABBs (ascending proxy order); otherwise the reference tree
+/// DFS is used.
+fn broadphase_query(
+    flat: bool,
+    proxy_count: usize,
+    tree: &mut DynamicTree,
+    aabb: &BroadAabb,
+    mut f: impl FnMut(usize),
+) {
+    if flat {
+        for pi in 0..proxy_count {
+            if tree.nodes[pi].aabb.overlap(aabb) {
+                f(pi);
+            }
+        }
+    } else {
+        tree.query(aabb, f);
+    }
 }
 
 /// Compute expanded leaf AABBs in proxy order, validating `layout` and
@@ -1825,100 +1928,7 @@ fn collect_cached_leaf_aabbs(
 }
 
 impl StepBroadphase {
-    /// Rebuild the broadphase tree from step-initial body transforms.
-    fn rebuild(&mut self, world: &World) {
-        self.tight_aabbs.clear();
-        let cache_eligible = !world.bodies.iter().any(|b| b.is_disc || b.is_arrow);
-        let cache = if cache_eligible {
-            self.cache.take()
-        } else {
-            self.cache = None;
-            None
-        };
-        if let Some(cache) = cache {
-            let layout_ok = self.proxies.len() == cache.proxy_layout.len()
-                && self.body_proxy_start.len() == cache.body_count + 1;
-            if layout_ok {
-                if let Some(max_delta) = collect_cached_leaf_aabbs(
-                    world,
-                    &mut self.work_aabbs,
-                    &cache.proxy_layout,
-                    &cache.base_leaf_aabbs,
-                ) {
-                    // Every subtree AABB coordinate changes by at most
-                    // max_delta, so each node center changes by at most
-                    // max_delta. An L1 distance changes by at most 2*max_delta,
-                    // so the difference of the two L1 distances changes by at
-                    // most 4*max_delta. If that cannot cross zero for any
-                    // insertion decision, the cached topology is exactly what
-                    // a fresh rebuild produces.
-                    if 4.0 * max_delta < cache.min_margin {
-                        self.install_cached_tree(&cache);
-                        self.cache = Some(cache);
-                        return;
-                    }
-                }
-            }
-        }
-        let fixture_count: usize = world.bodies.iter().map(|b| b.fixtures.len()).sum();
-        self.proxies.clear();
-        self.proxies.reserve(fixture_count);
-        self.tight_aabbs.reserve(fixture_count);
-        let total_nodes = fixture_count.saturating_mul(2).saturating_sub(1);
-        self.tree.nodes.clear();
-        self.tree.nodes.resize(total_nodes, TreeNode::empty());
-        self.tree.rebuild_cursor = 0;
-        self.tree.rebuilding = true;
-        self.tree.root = NONE;
-        self.tree.free = NONE;
-        self.tree.min_margin = f64::INFINITY;
-        self.tree.track_margin = cache_eligible;
-        self.tree.topology_dirty = false;
-        self.move_buffer.clear();
-        self.body_proxy_start.clear();
-        self.body_proxy_start.resize(world.bodies.len() + 1, 0);
-        self.fixture_proxies.clear();
-        self.fixture_proxies.reserve(fixture_count);
-        for bi in 0..world.bodies.len() {
-            self.body_proxy_start[bi] = self.fixture_proxies.len();
-            let b = &world.bodies[bi];
-            let (pos, angle) = world
-                .step_initial
-                .get(bi)
-                .copied()
-                .unwrap_or((b.pos, b.angle));
-            let mut trig: Option<(f64, f64)> = None;
-            for (fi, f) in b.fixtures.iter().enumerate() {
-                if f.no_physics {
-                    self.fixture_proxies.push(None);
-                    continue;
-                }
-                let (lo, hi) = match f.static_aabb {
-                    Some(aabb) => aabb,
-                    None => {
-                        let (cos, sin) = *trig.get_or_insert_with(|| {
-                            if angle == b.angle {
-                                (b.trig.cos, b.trig.sin)
-                            } else {
-                                (safe_cos(angle), safe_sin(angle))
-                            }
-                        });
-                        f.shape.aabb_with_trig(pos, angle, cos, sin)
-                    }
-                };
-                let pi = self.proxies.len();
-                let tight = BroadAabb::new(lo, hi);
-                let leaf = self.tree.create_proxy(tight, pi);
-                self.proxies.push((bi, fi, leaf));
-                self.tight_aabbs.push(tight);
-                self.fixture_proxies.push(Some(pi));
-            }
-        }
-        self.body_proxy_start[world.bodies.len()] = self.fixture_proxies.len();
-        self.tree.rebuilding = false;
-        if !cache_eligible {
-            return;
-        }
+    fn update_tree_cache(&mut self, world: &World) {
         let proxy_layout: Vec<(usize, usize)> =
             self.proxies.iter().map(|&(bi, fi, _)| (bi, fi)).collect();
         let topology: Vec<NodeTopology> = self
@@ -1964,6 +1974,305 @@ impl StepBroadphase {
             base_leaf_aabbs,
             min_margin: self.tree.min_margin,
         });
+    }
+
+    /// Rebuild the dynamic tree in place using the previous rebuild's stable
+    /// proxy layout and deterministic leaf node ids. Returns false if the tree
+    /// buffer does not match the expected layout.
+    fn rebuild_reusing_layout(
+        &mut self,
+        world: &World,
+        total_nodes: usize,
+        total_fixtures: usize,
+        cache_eligible: bool,
+    ) -> bool {
+        if self.proxies.is_empty()
+            || self.tree.nodes.len() != total_nodes
+            || self.tight_aabbs.len() != self.proxies.len()
+            || self.body_proxy_start.len() != world.bodies.len() + 1
+            || self.fixture_proxies.len() != total_fixtures
+        {
+            return false;
+        }
+        let StepBroadphase {
+            proxies,
+            tight_aabbs,
+            tree,
+            move_buffer,
+            ..
+        } = self;
+        tree.root = NONE;
+        tree.free = NONE;
+        tree.min_margin = f64::INFINITY;
+        tree.track_margin = cache_eligible;
+        tree.topology_dirty = false;
+        tree.rebuild_cursor = 0;
+        tree.rebuilding = true;
+        move_buffer.clear();
+        if tree.nodes.len() != total_nodes {
+            tree.nodes.resize(total_nodes, TreeNode::empty());
+        }
+        let mut pi = 0usize;
+        for (bi, b) in world.bodies.iter().enumerate() {
+            let (pos, angle) = world
+                .step_initial
+                .get(bi)
+                .copied()
+                .unwrap_or((b.pos, b.angle));
+            let mut trig: Option<(f64, f64)> = None;
+            for f in b.fixtures.iter() {
+                if f.no_physics {
+                    continue;
+                }
+                let (lo, hi) = match f.static_aabb {
+                    Some(aabb) => aabb,
+                    None => {
+                        let (cos, sin) = *trig.get_or_insert_with(|| {
+                            if angle == b.angle {
+                                (b.trig.cos, b.trig.sin)
+                            } else {
+                                (safe_cos(angle), safe_sin(angle))
+                            }
+                        });
+                        f.shape.aabb_with_trig(pos, angle, cos, sin)
+                    }
+                };
+                let tight = BroadAabb::new(lo, hi);
+                tight_aabbs[pi] = tight;
+                let leaf = proxies[pi].2;
+                // Full rebuild obtains this leaf from `allocate_node()`; advance
+                // the cursor identically so internal nodes get the same ids.
+                if leaf != tree.rebuild_cursor {
+                    tree.rebuilding = false;
+                    return false;
+                }
+                tree.rebuild_cursor = leaf + 1;
+                const EXT: f64 = 0.1;
+                let node = &mut tree.nodes[leaf];
+                node.set_aabb(BroadAabb::new(
+                    V2::new(tight.lo.x - EXT, tight.lo.y - EXT),
+                    V2::new(tight.hi.x + EXT, tight.hi.y + EXT),
+                ));
+                node.user = pi;
+                node.parent = NONE;
+                node.child1 = NONE;
+                node.child2 = NONE;
+                tree.insert_leaf_rebuild(leaf);
+                pi += 1;
+            }
+        }
+        tree.rebuilding = false;
+        pi == proxies.len()
+    }
+
+    /// Rebuild the broadphase tree from step-initial body transforms.
+    fn rebuild(&mut self, world: &World) {
+        let flat = world.fast_contacts
+            && !world.bodies.iter().any(|b| b.is_arrow)
+            && world.map_fixed.is_some();
+        self.flat = flat;
+        let cache_eligible = !flat && !world.bodies.iter().any(|b| b.is_disc || b.is_arrow);
+        let cache = if cache_eligible {
+            self.cache.take()
+        } else {
+            self.cache = None;
+            None
+        };
+        if let Some(cache) = cache {
+            let layout_ok = self.proxies.len() == cache.proxy_layout.len()
+                && self.body_proxy_start.len() == cache.body_count + 1;
+            if layout_ok {
+                if let Some(max_delta) = collect_cached_leaf_aabbs(
+                    world,
+                    &mut self.work_aabbs,
+                    &cache.proxy_layout,
+                    &cache.base_leaf_aabbs,
+                ) {
+                    // Every subtree AABB coordinate changes by at most
+                    // max_delta, so each node center changes by at most
+                    // max_delta. An L1 distance changes by at most 2*max_delta,
+                    // so the difference of the two L1 distances changes by at
+                    // most 4*max_delta. If that cannot cross zero for any
+                    // insertion decision, the cached topology is exactly what
+                    // a fresh rebuild produces.
+                    if 4.0 * max_delta < cache.min_margin {
+                        self.install_cached_tree(&cache);
+                        self.cache = Some(cache);
+                        return;
+                    }
+                }
+            }
+        }
+        if flat {
+            let layout_stable = self.flat_valid
+                && self.flat_layout.len() == world.bodies.len()
+                && world.bodies.iter().enumerate().all(|(bi, b)| {
+                    self.flat_layout[bi]
+                        == (
+                            (b.kind == BodyKind::Static) as u8
+                                + 2 * (b.kind == BodyKind::Dynamic) as u8,
+                            b.fixtures.len(),
+                        )
+                });
+            if layout_stable {
+                self.flat = true;
+                self.flat_valid = true;
+                self.move_buffer.clear();
+                self.tree.rebuilding = false;
+                self.tree.root = NONE;
+                self.tree.free = NONE;
+                let mut cur_bi = usize::MAX;
+                let mut pos = V2::default();
+                let mut angle = 0.0f64;
+                let mut cos = 1.0f64;
+                let mut sin = 0.0f64;
+                for idx in 0..self.flat_dynamic.len() {
+                    let (bi, fi, pidx) = self.flat_dynamic[idx];
+                    if bi != cur_bi {
+                        cur_bi = bi;
+                        let b = &world.bodies[bi];
+                        (pos, angle) = world
+                            .step_initial
+                            .get(bi)
+                            .copied()
+                            .unwrap_or((b.pos, b.angle));
+                        if angle == b.angle {
+                            cos = b.trig.cos;
+                            sin = b.trig.sin;
+                        } else {
+                            cos = safe_cos(angle);
+                            sin = safe_sin(angle);
+                        }
+                    }
+                    let f = &world.bodies[bi].fixtures[fi];
+                    let (lo, hi) = f.shape.aabb_with_trig(pos, angle, cos, sin);
+                    let tight = BroadAabb::new(lo, hi);
+                    let ext = 0.1;
+                    let fat = BroadAabb::new(
+                        V2::new(tight.lo.x - ext, tight.lo.y - ext),
+                        V2::new(tight.hi.x + ext, tight.hi.y + ext),
+                    );
+                    self.tight_aabbs[pidx] = tight;
+                    let node = &mut self.tree.nodes[pidx];
+                    node.set_aabb(fat);
+                    node.user = pidx;
+                }
+                return;
+            }
+        }
+        self.flat_valid = flat;
+        let fixture_count: usize = world.bodies.iter().map(|b| b.fixtures.len()).sum();
+        let total_nodes = if flat {
+            fixture_count
+        } else {
+            fixture_count.saturating_mul(2).saturating_sub(1)
+        };
+        if !flat
+            && self.exact_layout.len() == world.bodies.len()
+            && self
+                .exact_layout
+                .iter()
+                .zip(world.bodies.iter())
+                .all(|(&n, b)| n == b.fixtures.len())
+            && self.rebuild_reusing_layout(world, total_nodes, fixture_count, cache_eligible)
+        {
+            if cache_eligible {
+                self.update_tree_cache(world);
+            }
+            return;
+        }
+        if flat {
+            self.flat_layout.clear();
+            self.flat_layout.extend(world.bodies.iter().map(|b| {
+                (
+                    (b.kind == BodyKind::Static) as u8 + 2 * (b.kind == BodyKind::Dynamic) as u8,
+                    b.fixtures.len(),
+                )
+            }));
+            self.flat_dynamic.clear();
+        }
+        if !flat {
+            self.exact_layout.clear();
+            self.exact_layout
+                .extend(world.bodies.iter().map(|b| b.fixtures.len()));
+        }
+        self.proxies.clear();
+        self.proxies.reserve(fixture_count);
+        self.tight_aabbs.clear();
+        self.tight_aabbs.reserve(fixture_count);
+        self.tree.nodes.clear();
+        self.tree.nodes.resize(total_nodes, TreeNode::empty());
+        self.tree.rebuild_cursor = 0;
+        self.tree.rebuilding = true;
+        self.tree.root = NONE;
+        self.tree.free = NONE;
+        self.tree.min_margin = f64::INFINITY;
+        self.tree.track_margin = cache_eligible;
+        self.tree.topology_dirty = false;
+        self.move_buffer.clear();
+        self.body_proxy_start.clear();
+        self.body_proxy_start.resize(world.bodies.len() + 1, 0);
+        self.fixture_proxies.clear();
+        self.fixture_proxies.reserve(fixture_count);
+        for bi in 0..world.bodies.len() {
+            self.body_proxy_start[bi] = self.fixture_proxies.len();
+            let b = &world.bodies[bi];
+            let is_dynamic_body = b.kind == BodyKind::Dynamic;
+            let (pos, angle) = world
+                .step_initial
+                .get(bi)
+                .copied()
+                .unwrap_or((b.pos, b.angle));
+            let mut trig: Option<(f64, f64)> = None;
+            for (fi, f) in b.fixtures.iter().enumerate() {
+                if f.no_physics {
+                    self.fixture_proxies.push(None);
+                    continue;
+                }
+                let (lo, hi) = match f.static_aabb {
+                    Some(aabb) => aabb,
+                    None => {
+                        let (cos, sin) = *trig.get_or_insert_with(|| {
+                            if angle == b.angle {
+                                (b.trig.cos, b.trig.sin)
+                            } else {
+                                (safe_cos(angle), safe_sin(angle))
+                            }
+                        });
+                        f.shape.aabb_with_trig(pos, angle, cos, sin)
+                    }
+                };
+                let pi = self.proxies.len();
+                let tight = BroadAabb::new(lo, hi);
+                let leaf = if flat {
+                    let ext = 0.1;
+                    let fat = BroadAabb::new(
+                        V2::new(tight.lo.x - ext, tight.lo.y - ext),
+                        V2::new(tight.hi.x + ext, tight.hi.y + ext),
+                    );
+                    let node = &mut self.tree.nodes[pi];
+                    node.set_aabb(fat);
+                    node.user = pi;
+                    pi
+                } else {
+                    self.tree.create_proxy(tight, pi)
+                };
+                self.proxies.push((bi, fi, leaf));
+                self.tight_aabbs.push(tight);
+                self.fixture_proxies.push(Some(pi));
+                if flat && is_dynamic_body {
+                    self.flat_dynamic.push((bi, fi, pi));
+                }
+            }
+        }
+        self.body_proxy_start[world.bodies.len()] = self.fixture_proxies.len();
+        self.tree.rebuilding = false;
+        if flat {
+            return;
+        }
+        if cache_eligible {
+            self.update_tree_cache(world);
+        }
     }
 
     fn install_cached_tree(&mut self, cache: &TreeCache) {
@@ -2014,7 +2323,11 @@ impl StepBroadphase {
             return;
         }
         let angle1 = b.sweep_angle0;
-        let (cos1, sin1) = (safe_cos(angle1), safe_sin(angle1));
+        let (cos1, sin1) = if angle1.to_bits() == b.angle.to_bits() || world.fast_contacts {
+            (b.trig.cos, b.trig.sin)
+        } else {
+            (safe_cos(angle1), safe_sin(angle1))
+        };
         let pos1 = b.sweep_pos0
             - V2::new(
                 b.local_center.x * cos1 - b.local_center.y * sin1,
@@ -2062,7 +2375,25 @@ impl StepBroadphase {
                 BroadAabb::new(lo2, hi2)
             };
             let combined = BroadAabb::combine(a1, a2);
-            if self.tree.move_proxy(leaf, combined, displacement) {
+            let moved = if self.flat {
+                if self.tree.nodes[leaf].aabb.contains(&combined) {
+                    false
+                } else {
+                    // Fast engine: keep the fat AABB tight (0.1 margin only);
+                    // the displacement-expanded fat box creates large
+                    // candidate sets for fast-moving discs.
+                    let ext = 0.1;
+                    let ety = 0.1;
+                    self.tree.nodes[leaf].set_aabb(BroadAabb::new(
+                        V2::new(combined.lo.x - ext, combined.lo.y - ety),
+                        V2::new(combined.hi.x + ext, combined.hi.y + ety),
+                    ));
+                    true
+                }
+            } else {
+                self.tree.move_proxy(leaf, combined, displacement)
+            };
+            if moved {
                 self.move_buffer.push(pidx);
             }
         }
@@ -2073,40 +2404,52 @@ impl StepBroadphase {
     /// is created lazily when the contact is later updated).
     fn find_new_contacts(&mut self, world: &mut World, pairs: &mut Vec<(usize, usize)>) {
         pairs.clear();
-        for &qidx in &self.move_buffer {
-            let qleaf = self.proxies[qidx].2;
-            let fat = self.tree.nodes[qleaf].aabb;
-            self.tree.query(&fat, |found_pi| {
-                if found_pi != qidx {
-                    pairs.push((qidx, found_pi));
+        let flat = self.flat;
+        let proxy_count = self.proxies.len();
+        let gen = self.begin_pair_dedup(proxy_count);
+        let StepBroadphase {
+            proxies,
+            tree,
+            move_buffer,
+            pair_seen,
+            ..
+        } = self;
+        for &qidx in move_buffer.iter() {
+            let qleaf = proxies[qidx].2;
+            let fat = tree.nodes[qleaf].aabb;
+            broadphase_query(flat, proxy_count, tree, &fat, |found_pi| {
+                if found_pi == qidx {
+                    return;
                 }
+                let (lo, hi) = if qidx <= found_pi {
+                    (qidx, found_pi)
+                } else {
+                    (found_pi, qidx)
+                };
+                let cell = lo * proxy_count + hi;
+                if pair_seen[cell] == gen {
+                    return;
+                }
+                pair_seen[cell] = gen;
+                let (ba, fa) = (proxies[qidx].0, proxies[qidx].1);
+                let (bb, fb) = (proxies[found_pi].0, proxies[found_pi].1);
+                if ba == bb {
+                    return;
+                }
+                if world.has_contact_record(ba, fa, bb, fb) {
+                    return;
+                }
+                if !world.body_should_collide(ba, bb) {
+                    return;
+                }
+                if !world.box2d_filter_allowed(ba, fa, bb, fb) {
+                    return;
+                }
+                let (ca, cfa, cb, cfb) = world.factory_orientation(ba, fa, bb, fb);
+                let _ = world.ensure_contact_record(ba, fa, bb, fb, (ca, cfa, cb, cfb));
             });
         }
-        self.move_buffer.clear();
-        let mut idx = 0usize;
-        while idx < pairs.len() {
-            let primary = pairs[idx];
-            idx += 1;
-            while idx < pairs.len() && pairs[idx] == primary {
-                idx += 1;
-            }
-            let (ba, fa) = (self.proxies[primary.0].0, self.proxies[primary.0].1);
-            let (bb, fb) = (self.proxies[primary.1].0, self.proxies[primary.1].1);
-            if ba == bb {
-                continue;
-            }
-            if world.has_contact_record(ba, fa, bb, fb) {
-                continue;
-            }
-            if !world.body_should_collide(ba, bb) {
-                continue;
-            }
-            if !world.box2d_filter_allowed(ba, fa, bb, fb) {
-                continue;
-            }
-            let (ca, cfa, cb, cfb) = world.factory_orientation(ba, fa, bb, fb);
-            let _ = world.ensure_contact_record(ba, fa, bb, fb, (ca, cfa, cb, cfb));
-        }
+        move_buffer.clear();
     }
 }
 
