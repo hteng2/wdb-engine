@@ -2244,46 +2244,15 @@ impl World {
 
     fn build_contact_infos_into(&self, out: &mut Vec<ContactInfo>) {
         for c in &self.solver_contacts {
-            if self.fast_contacts {
-                // Fast mode only consumes contact ids and death flags.
-                out.push(ContactInfo {
-                    a: c.a,
-                    b: c.b,
-                    fa: c.fa,
-                    fb: c.fb,
-                    normal: V2::default(),
-                    penetration: 0.0,
-                    death_a: c.death_a,
-                    death_b: c.death_b,
-                });
-                continue;
-            }
-            let ba = &self.bodies[c.a];
-            let bb = &self.bodies[c.b];
-            let mut pts = [(V2::default(), 0.0); 2];
-            let (normal, count) = position_manifold(
-                c.kind,
-                c.local_normal,
-                c.local_point,
-                &c.points,
-                c.radius,
-                ba.pos,
-                ba.trig,
-                bb.pos,
-                bb.trig,
-                &mut pts,
-            );
-            let min_sep = pts[..count]
-                .iter()
-                .map(|(_, s)| *s)
-                .fold(f64::MAX, f64::min);
+            // Simulation callbacks consume only contact ids/death flags; the
+            // normal/penetration fields are not part of the serialized state.
             out.push(ContactInfo {
                 a: c.a,
                 b: c.b,
                 fa: c.fa,
                 fb: c.fb,
-                normal,
-                penetration: (-min_sep).max(0.0),
+                normal: V2::default(),
+                penetration: 0.0,
                 death_a: c.death_a,
                 death_b: c.death_b,
             });

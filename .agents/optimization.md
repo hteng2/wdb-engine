@@ -9,20 +9,17 @@ task; report benchmarked performance every 5th task.
 
 ### Exact engine
 
-- [ ] **11. Remaining game-state/world integration.** `step_typed` 13.0% +
-      `step_with_begin` closure 3.0% (~16%); split per-tick setup, joint
-      setup, post-solve work, and state readback/writeback.
-- [ ] **12. TOI/GJK follow-up.** `compute_toi_pair` 4.0% + `distance_gjk`
-      3.4% (~7.4%); root-find/separation evaluation and GJK simplex work.
+- [ ] **11. Remaining game-state/world integration.** `step_typed` 13.4% +
+      `step_with_begin` closure 2.9% (~16%); split per-tick setup, joint
+      setup, post-solve work, and state readback/writeback. (Contact callback
+      manifold geometry skip done; further state/world setup reductions remain.)
+- [ ] **12. TOI/GJK follow-up.** `compute_toi_pair` 3.7% + `distance_gjk`
+      3.5% (~7.2%); root-find/separation evaluation and GJK simplex work.
       (Inlining simplex/support helpers + single-vertex support fast path was
       neutral in instructions; reverted.)
-- [ ] **14. Position solver follow-up.** `solve_contact_position` 6.2% +
-      `solve_joint_position` 4.5% (~10.7%); inline/equalized-mass micro-pass
+- [ ] **14. Position solver follow-up.** `solve_contact_position` 6.5% +
+      `solve_joint_position` 4.1% (~10.6%); inline/equalized-mass micro-pass
       done, further solver reductions remain.
-- [ ] **22. Further dynamic-tree rebuild/insertion.** `insert_leaf_impl`
-      `<false,true>` ~7.9% + `<false,false>` ~1.7% + `rebuild` ~3.8%;
-      reduce tree build traversal/update cost while preserving exact topology
-      and query order.
 
 ### Fast engine
 
