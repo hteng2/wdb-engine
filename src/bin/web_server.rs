@@ -24,6 +24,18 @@ use std::time::{Duration, Instant};
 const DEFAULT_HOST: &str = "127.0.0.1";
 const DEFAULT_PORT: u16 = 8080;
 const DEFAULT_TPS: f64 = 30.0;
+const TPS_MIN: f64 = 1.0;
+const TPS_MAX: f64 = 240.0;
+const INPUT_BITS_MASK: u8 = 0x3f;
+const MAX_WS_FRAME: u64 = 16 * 1024 * 1024;
+const MAX_HTTP_HEADER: usize = 16384;
+
+const HTTP_NOT_FOUND: &[u8] =
+    b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+const HTTP_METHOD_NOT_ALLOWED: &[u8] =
+    b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+const HTTP_NO_CONTENT: &[u8] =
+    b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
 
 fn usage() -> String {
     "Usage: web_server [--host HOST] [--port PORT] [--map FILE.json] [--tps N]".to_string()
@@ -43,7 +55,13 @@ fn find_default_map() -> Option<PathBuf> {
     None
 }
 
-fn make_initial(map: &MapFile) -> (Value, Value, Value) {
+struct WorldSeed {
+    initial: Value,
+    gs: Value,
+    admin: Value,
+}
+
+fn make_initial(map: &MapFile) -> WorldSeed {
     let gs = json!({
         "map": "",
         "gt": 2,
@@ -63,17 +81,21 @@ fn make_initial(map: &MapFile) -> (Value, Value, Value) {
     // Start immediately (skip the spawn freeze countdown).
     initial["ftu"] = json!(-1);
     initial["fte"] = json!(-1);
-    (initial, gs, admin)
+    WorldSeed { initial, gs, admin }
 }
 
 fn map_view_from_initial(initial: &Value) -> Value {
     let physics = &initial["physics"];
+    let field = |name: &str| physics.get(name).cloned().unwrap_or(Value::Null);
     json!({
-        "ppm": physics.get("ppm").cloned().unwrap_or(json!(15.0)),
-        "shapes": physics.get("shapes").cloned().unwrap_or(Value::Null),
-        "fixtures": physics.get("fixtures").cloned().unwrap_or(Value::Null),
-        "bodies": physics.get("bodies").cloned().unwrap_or(Value::Null),
-        "bro": physics.get("bro").cloned().unwrap_or(Value::Null),
+        "ppm": physics
+            .get("ppm")
+            .cloned()
+            .unwrap_or_else(|| json!(15.0)),
+        "shapes": field("shapes"),
+        "fixtures": field("fixtures"),
+        "bodies": field("bodies"),
+        "bro": field("bro"),
     })
 }
 
@@ -98,15 +120,15 @@ struct Shared {
 }
 
 impl Shared {
-    fn new(map: Arc<MapFile>, initial: Value, gs: Value, admin: Value, tps: f64) -> Self {
-        let sim = Simulation::new(&initial, &map, &gs, &admin);
-        let map_view = map_view_from_initial(&initial);
+    fn new(map: Arc<MapFile>, seed: WorldSeed, tps: f64) -> Self {
+        let sim = Simulation::new(&seed.initial, &map, &seed.gs, &seed.admin);
+        let map_view = map_view_from_initial(&seed.initial);
         Self {
             sim,
             map,
-            initial,
-            gs,
-            admin,
+            initial: seed.initial,
+            gs: seed.gs,
+            admin: seed.admin,
             tps,
             paused: false,
             tick: 0,
@@ -173,50 +195,62 @@ impl Shared {
         })
     }
 
-    fn message(&self, kind: &str, include_map: bool, include_full: bool) -> String {
-        let compact = self.compact_state();
+    fn base_message(&self, kind: &str) -> Map<String, Value> {
         let mut msg = Map::new();
         msg.insert("type".into(), Value::from(kind));
         msg.insert("tick".into(), Value::from(self.tick));
         msg.insert("tps".into(), Value::from(self.tps));
         msg.insert("paused".into(), Value::from(self.paused));
         msg.insert("inputBits".into(), Value::from(self.input_bits));
-        if let Value::Object(m) = compact {
-            for (k, v) in m {
+        if let Value::Object(compact) = self.compact_state() {
+            for (k, v) in compact {
                 msg.insert(k, v);
             }
         }
-        if include_map {
-            msg.insert("map".into(), self.map_view.clone());
-            msg.insert("gs".into(), self.gs.clone());
-        }
+        msg
+    }
+
+    fn state_message(&self, kind: &str, include_full: bool) -> String {
+        let mut msg = self.base_message(kind);
         if include_full {
             msg.insert("fullState".into(), self.sim.to_value());
         }
         Value::Object(msg).to_string()
     }
 
-    fn broadcast_state(&mut self) {
-        let text = self.message("state", false, false);
+    fn hello_message(&self) -> String {
+        let mut msg = self.base_message("hello");
+        msg.insert("map".into(), self.map_view.clone());
+        msg.insert("gs".into(), self.gs.clone());
+        msg.insert("fullState".into(), self.sim.to_value());
+        Value::Object(msg).to_string()
+    }
+
+    fn broadcast(&mut self, text: String) {
         self.clients.retain(|c| c.tx.send(text.clone()).is_ok());
     }
 
+    fn broadcast_state(&mut self) {
+        let text = self.state_message("state", false);
+        self.broadcast(text);
+    }
+
     fn broadcast_control(&mut self) {
-        let text = self.message("control", false, false);
-        self.clients.retain(|c| c.tx.send(text.clone()).is_ok());
+        let text = self.state_message("control", false);
+        self.broadcast(text);
     }
 
     fn reset(&mut self) {
         self.sim = Simulation::new(&self.initial, &self.map, &self.gs, &self.admin);
         self.tick = 0;
-        let text = self.message("state", false, true);
-        self.clients.retain(|c| c.tx.send(text.clone()).is_ok());
+        let text = self.state_message("state", true);
+        self.broadcast(text);
     }
 
     fn add_client(&mut self, tx: Sender<String>) -> u64 {
         let id = self.next_client_id;
         self.next_client_id += 1;
-        let hello = self.message("hello", true, true);
+        let hello = self.hello_message();
         let _ = tx.send(hello);
         self.clients.push(Client { id, tx });
         id
@@ -233,12 +267,12 @@ impl Shared {
         match v.get("type").and_then(Value::as_str).unwrap_or("") {
             "input" => {
                 if let Some(bits) = v.get("bits").and_then(Value::as_u64) {
-                    self.input_bits = (bits as u8) & 0x3f;
+                    self.input_bits = (bits as u8) & INPUT_BITS_MASK;
                 }
             }
             "set_tps" => {
                 if let Some(tps) = v.get("tps").and_then(Value::as_f64) {
-                    self.tps = tps.clamp(1.0, 240.0);
+                    self.tps = tps.clamp(TPS_MIN, TPS_MAX);
                     self.broadcast_control();
                 }
             }
@@ -279,7 +313,7 @@ fn read_http_request(stream: &mut TcpStream) -> Option<HttpRequest> {
                 if buf.ends_with(b"\r\n\r\n") {
                     break;
                 }
-                if buf.len() > 16384 {
+                if buf.len() > MAX_HTTP_HEADER {
                     return None;
                 }
             }
@@ -336,55 +370,45 @@ impl ServerAssets {
     }
 }
 
-fn serve_static(mut stream: TcpStream, req: &HttpRequest, assets: &ServerAssets) {
-    if req.method != "GET" && req.method != "HEAD" {
-        let _ = stream.write_all(
-            b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-        );
-        return;
-    }
-    let (content_type, body): (&str, &[u8]) = match req.path.as_str() {
-        "/" | "/index.html" => (
+fn static_asset<'a>(path: &str, assets: &'a ServerAssets) -> Option<(&'static str, &'a [u8])> {
+    const JS: &str = "application/javascript; charset=utf-8";
+    match path {
+        "/" | "/index.html" => Some((
             "text/html; charset=utf-8",
             include_bytes!("../../web/index.html").as_slice(),
-        ),
-        "/app.js" => (
-            "application/javascript; charset=utf-8",
-            include_bytes!("../../web/app.js").as_slice(),
-        ),
-        "/style.css" => (
+        )),
+        "/app.js" => Some((JS, include_bytes!("../../web/app.js").as_slice())),
+        "/style.css" => Some((
             "text/css; charset=utf-8",
             include_bytes!("../../web/style.css").as_slice(),
-        ),
-        "/map.json" => ("application/json", assets.map_raw.as_slice()),
-        "/js/SafeTrig.js" => (
-            "application/javascript; charset=utf-8",
-            assets.safe_trig.as_slice(),
-        ),
-        "/js/Box2DModuleGJMod.js" => (
-            "application/javascript; charset=utf-8",
-            assets.box2d.as_slice(),
-        ),
-        "/js/alpha2.test.js" => (
-            "application/javascript; charset=utf-8",
-            assets.alpha2.as_slice(),
-        ),
-        "/favicon.ico" => {
-            let _ = stream.write_all(
-                b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-            );
-            return;
-        }
-        _ => {
-            let _ = stream.write_all(
-                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-            );
-            return;
-        }
+        )),
+        "/map.json" => Some(("application/json", assets.map_raw.as_slice())),
+        "/js/SafeTrig.js" => Some((JS, assets.safe_trig.as_slice())),
+        "/js/Box2DModuleGJMod.js" => Some((JS, assets.box2d.as_slice())),
+        "/js/alpha2.test.js" => Some((JS, assets.alpha2.as_slice())),
+        _ => None,
+    }
+}
+
+fn write_http_response(stream: &mut TcpStream, response: &[u8]) {
+    let _ = stream.write_all(response);
+}
+
+fn serve_static(mut stream: TcpStream, req: &HttpRequest, assets: &ServerAssets) {
+    if req.method != "GET" && req.method != "HEAD" {
+        write_http_response(&mut stream, HTTP_METHOD_NOT_ALLOWED);
+        return;
+    }
+    if req.path == "/favicon.ico" {
+        write_http_response(&mut stream, HTTP_NO_CONTENT);
+        return;
+    }
+    let Some((content_type, body)) = static_asset(&req.path, assets) else {
+        write_http_response(&mut stream, HTTP_NOT_FOUND);
+        return;
     };
     if body.is_empty() {
-        let _ = stream
-            .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        write_http_response(&mut stream, HTTP_NOT_FOUND);
         return;
     }
     let header = format!(
@@ -534,7 +558,7 @@ fn read_ws_frame(stream: &mut TcpStream) -> io::Result<Option<(u8, bool, Vec<u8>
         stream.read_exact(&mut b)?;
         len = u64::from_be_bytes(b);
     }
-    if len > 16 * 1024 * 1024 {
+    if len > MAX_WS_FRAME {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "frame too large",
@@ -580,46 +604,38 @@ fn handle_ws(stream: TcpStream, shared: Arc<Mutex<Shared>>) {
     let mut message = Vec::new();
     let mut message_opcode = 0u8;
     loop {
-        let frame = match read_ws_frame(&mut stream) {
-            Ok(Some(f)) => f,
+        let (opcode, fin, payload) = match read_ws_frame(&mut stream) {
+            Ok(Some(frame)) => frame,
             _ => break,
         };
-        let (opcode, fin, payload) = frame;
-        match opcode {
+        let complete = match opcode {
             0x0 => {
                 message.extend_from_slice(&payload);
-                if fin && message_opcode != 0 {
-                    if message_opcode == 0x1 {
-                        let text = String::from_utf8_lossy(&message);
-                        let mut g = shared.lock().unwrap();
-                        g.handle_message(&text);
-                    }
-                    message.clear();
-                    message_opcode = 0;
-                }
+                fin && message_opcode != 0
             }
             0x1 | 0x2 => {
                 message.clear();
                 message.extend_from_slice(&payload);
                 message_opcode = opcode;
-                if fin {
-                    if message_opcode == 0x1 {
-                        let text = String::from_utf8_lossy(&message);
-                        let mut g = shared.lock().unwrap();
-                        g.handle_message(&text);
-                    }
-                    message.clear();
-                    message_opcode = 0;
-                }
+                fin
             }
             0x8 => break,
             0x9 => {
                 if let Ok(mut s) = writer_stream.lock() {
                     let _ = write_ws_frame(&mut s, 0xA, &payload);
                 }
+                false
             }
-            0xA => {}
-            _ => {}
+            _ => false,
+        };
+        if complete {
+            if message_opcode == 0x1 {
+                let text = String::from_utf8_lossy(&message);
+                let mut g = shared.lock().unwrap();
+                g.handle_message(&text);
+            }
+            message.clear();
+            message_opcode = 0;
         }
     }
     {
@@ -683,7 +699,7 @@ fn parse_args() -> Result<(String, u16, PathBuf, f64), String> {
                 tps = next(&mut i)?
                     .parse::<f64>()
                     .map_err(|_| "invalid --tps".to_string())?
-                    .clamp(1.0, 240.0)
+                    .clamp(TPS_MIN, TPS_MAX)
             }
             "-h" | "--help" => {
                 println!("{}", usage());
@@ -711,14 +727,8 @@ fn main() {
     };
     let map = Arc::new(MapFile::load(&map_path).expect("load map"));
     let assets = Arc::new(ServerAssets::load(&map_path));
-    let (initial, gs, admin) = make_initial(&map);
-    let shared = Arc::new(Mutex::new(Shared::new(
-        map,
-        initial,
-        gs,
-        admin,
-        initial_tps,
-    )));
+    let seed = make_initial(&map);
+    let shared = Arc::new(Mutex::new(Shared::new(map, seed, initial_tps)));
 
     let loop_shared = shared.clone();
     thread::spawn(move || {
@@ -777,5 +787,33 @@ fn main() {
             }
             Err(e) => eprintln!("accept error: {e}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sha1_known_vector() {
+        let digest = sha1(b"abc");
+        let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(hex, "a9993e364706816aba3e25717850c26c9cd0d89d");
+    }
+
+    #[test]
+    fn base64_encode_known_vectors() {
+        assert_eq!(base64_encode(b""), "");
+        assert_eq!(base64_encode(b"f"), "Zg==");
+        assert_eq!(base64_encode(b"fo"), "Zm8=");
+        assert_eq!(base64_encode(b"foo"), "Zm9v");
+    }
+
+    #[test]
+    fn ws_accept_rfc_example() {
+        assert_eq!(
+            ws_accept("dGhlIHNhbXBsZSBub25jZQ=="),
+            "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+        );
     }
 }
