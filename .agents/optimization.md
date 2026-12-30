@@ -77,6 +77,13 @@ equality on every replay frame. Profile with callgrind on one 1v2 replay
       scalar operation order. Replay 393347: `insert_leaf_impl::<false, true>`
       3.35M -> 3.14M instructions (-6.3%); step loop 28.50M -> 28.24M
       (-0.89%); total 49.54M -> 49.28M (-0.51%); all 21 replays bit-identical.
+- [x] **V2-9. Cache map-layout validation across layout-stable rebuilds.**
+      Mark when `StepBroadphase::rebuild` reuses the previous proxy/fixture
+      layout, and cache the contiguous map-body block, proxy start, and
+      validation result for `detect_contacts` while `map_fixed` proxy counts
+      match. Replay 393347: `detect_contacts` 11.37M -> 10.47M instructions
+      (-7.9%); step loop 28.24M -> 27.56M (-2.44%); total 49.28M -> 48.59M
+      (-1.40%); all 21 replays bit-identical.
 - [ ] Remove remaining duplicate map-descriptor/state work between
       `CompiledMap`, `MapRuntime`, and `V2State` where it is not observable.
 - [ ] Optimize dynamic-tree rebuild/query while preserving exact DFS discovery

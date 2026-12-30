@@ -1900,60 +1900,86 @@ impl World {
         }
         if let Some(fixed) = self.map_fixed.take() {
             let mut handled = false;
-            // Find the contiguous map-body block and arrow presence in one pass.
-            let mut body_start_opt = None;
-            let mut body_count = 0usize;
-            let mut has_arrows = false;
-            let mut map_gap = false;
-            for (bi, b) in self.bodies.iter().enumerate() {
-                if b.is_arrow {
-                    has_arrows = true;
-                }
-                let is_map = b.grapple_target && !b.is_disc && !b.is_arrow;
-                if is_map {
-                    match body_start_opt {
-                        None => {
-                            body_start_opt = Some(bi);
-                            body_count = 1;
+            let cached = if broadphase.layout_reused && !broadphase.flat {
+                broadphase.map_layout_cache.filter(|c| {
+                    c.proxy_count == broadphase.proxies.len()
+                        && c.fixed_proxy_count == fixed.proxy_count
+                })
+            } else {
+                None
+            };
+            let (body_start_opt, map_gap, map_proxy_start, layout_ok) = if let Some(c) = cached {
+                (c.body_start, c.map_gap, c.map_proxy_start, c.layout_ok)
+            } else {
+                // Find the contiguous map-body block and arrow presence in one pass.
+                let mut body_start_opt = None;
+                let mut body_count = 0usize;
+                let mut has_arrows = false;
+                let mut map_gap = false;
+                for (bi, b) in self.bodies.iter().enumerate() {
+                    if b.is_arrow {
+                        has_arrows = true;
+                    }
+                    let is_map = b.grapple_target && !b.is_disc && !b.is_arrow;
+                    if is_map {
+                        match body_start_opt {
+                            None => {
+                                body_start_opt = Some(bi);
+                                body_count = 1;
+                            }
+                            Some(start) if !map_gap && bi == start + body_count => {
+                                body_count += 1;
+                            }
+                            Some(_) => map_gap = true,
                         }
-                        Some(start) if !map_gap && bi == start + body_count => {
-                            body_count += 1;
-                        }
-                        Some(_) => map_gap = true,
                     }
                 }
-            }
-            if let Some(body_start) = body_start_opt.filter(|_| !map_gap) {
                 let mut map_proxy_start = 0usize;
-                while map_proxy_start < broadphase.proxies.len()
-                    && broadphase.proxies[map_proxy_start].0 < body_start
-                {
-                    map_proxy_start += 1;
-                }
-                let map_proxy_end = map_proxy_start + fixed.proxy_count;
-                let mut layout_ok = !has_arrows && map_proxy_end == broadphase.proxies.len();
-                if layout_ok && !broadphase.flat {
-                    let mut pi = map_proxy_start;
-                    'validate: for ord in 0..body_count {
-                        let bi = body_start + ord;
-                        for (fi, f) in self.bodies[bi].fixtures.iter().enumerate() {
-                            if f.no_physics {
-                                continue;
+                let mut layout_ok = false;
+                if let Some(body_start) = body_start_opt.filter(|_| !map_gap) {
+                    while map_proxy_start < broadphase.proxies.len()
+                        && broadphase.proxies[map_proxy_start].0 < body_start
+                    {
+                        map_proxy_start += 1;
+                    }
+                    let map_proxy_end = map_proxy_start + fixed.proxy_count;
+                    layout_ok = !has_arrows && map_proxy_end == broadphase.proxies.len();
+                    if layout_ok && !broadphase.flat {
+                        let mut pi = map_proxy_start;
+                        'validate: for ord in 0..body_count {
+                            let bi = body_start + ord;
+                            for (fi, f) in self.bodies[bi].fixtures.iter().enumerate() {
+                                if f.no_physics {
+                                    continue;
+                                }
+                                if pi >= broadphase.proxies.len()
+                                    || broadphase.proxies[pi].0 != bi
+                                    || broadphase.proxies[pi].1 != fi
+                                {
+                                    layout_ok = false;
+                                    break 'validate;
+                                }
+                                pi += 1;
                             }
-                            if pi >= broadphase.proxies.len()
-                                || broadphase.proxies[pi].0 != bi
-                                || broadphase.proxies[pi].1 != fi
-                            {
-                                layout_ok = false;
-                                break 'validate;
-                            }
-                            pi += 1;
+                        }
+                        if pi != map_proxy_end {
+                            layout_ok = false;
                         }
                     }
-                    if pi != map_proxy_end {
-                        layout_ok = false;
-                    }
                 }
+                if !broadphase.flat {
+                    broadphase.map_layout_cache = Some(MapLayoutCache {
+                        proxy_count: broadphase.proxies.len(),
+                        fixed_proxy_count: fixed.proxy_count,
+                        body_start: body_start_opt,
+                        map_gap,
+                        map_proxy_start,
+                        layout_ok,
+                    });
+                }
+                (body_start_opt, map_gap, map_proxy_start, layout_ok)
+            };
+            if let Some(body_start) = body_start_opt.filter(|_| !map_gap) {
                 if layout_ok {
                     handled = true;
                     let dedup_n = broadphase.proxies.len();

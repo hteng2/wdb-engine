@@ -1927,6 +1927,18 @@ struct TreeCache {
     min_margin: f64,
 }
 
+/// Cached map-body block / proxy-layout validation for `detect_contacts`,
+/// reused while the rebuild proves the body/fixture layout is unchanged.
+#[derive(Clone, Copy)]
+struct MapLayoutCache {
+    proxy_count: usize,
+    fixed_proxy_count: usize,
+    body_start: Option<usize>,
+    map_gap: bool,
+    map_proxy_start: usize,
+    layout_ok: bool,
+}
+
 /// Per-step broadphase state matching the reference `b2DynamicTreeBroadPhase`
 /// + `b2ContactManager` across end-of-solve and TOI `FindNewContacts` calls.
 #[derive(Default)]
@@ -1956,6 +1968,9 @@ struct StepBroadphase {
     /// Per-call canonical pair dedup matrix for `find_new_contacts` / flat detect.
     pair_seen: Vec<u32>,
     pair_gen: u32,
+    /// True when this rebuild reused the previous proxy/fixture layout.
+    layout_reused: bool,
+    map_layout_cache: Option<MapLayoutCache>,
 }
 
 impl StepBroadphase {
@@ -2211,6 +2226,7 @@ impl StepBroadphase {
 
     /// Rebuild the broadphase tree from step-initial body transforms.
     fn rebuild(&mut self, world: &World) {
+        self.layout_reused = false;
         let flat = world.fast_contacts
             && !world.bodies.iter().any(|b| b.is_arrow)
             && world.map_fixed.is_some();
@@ -2242,6 +2258,7 @@ impl StepBroadphase {
                     if 4.0 * max_delta < cache.min_margin {
                         self.install_cached_tree(&cache);
                         self.cache = Some(cache);
+                        self.layout_reused = true;
                         return;
                     }
                 }
@@ -2315,6 +2332,7 @@ impl StepBroadphase {
             if cache_eligible {
                 self.update_tree_cache(world);
             }
+            self.layout_reused = true;
             return;
         }
         if flat {
