@@ -16,7 +16,10 @@ task; report benchmarked performance every 5th task.
 - [ ] **12. TOI/GJK follow-up.** `compute_toi_pair` 3.7% + `distance_gjk`
       3.5% (~7.2%); root-find/separation evaluation and GJK simplex work.
       (Inlining simplex/support helpers + single-vertex support fast path was
-      neutral in instructions; reverted.)
+      neutral in instructions; reverted. A naive per-pair swept-AABB fast
+      reject in `time_of_impact_with_rot` regressed exact instructions
+      ~13.57B -> 13.73B and was reverted; if revisited, cache swept AABBs per
+      body/step instead of recomputing per pair.)
 - [ ] **14. Position solver follow-up.** `solve_contact_position` 6.5% +
       `solve_joint_position` 4.1% (~10.6%); inline/equalized-mass micro-pass
       done, further solver reductions remain.
@@ -27,6 +30,16 @@ task; report benchmarked performance every 5th task.
   `solve_contact_position` ~8%, `solve_joint_position` ~6%,
   `detect_contacts` ~4%, `synchronize_body` ~4%, `__sincos_fma` ~4%,
   `distance_gjk` ~3.7%.
+
+### Notes
+
+- Velocity-aware fixture culling is implemented in `StepBroadphase` for both
+  engines (dominant static/rotation-locked body with >= 8 physical fixtures,
+  exact contact-order guards preserved). It never activates on the WDB replays
+  because the largest WDB map body has only 4 physical fixtures (`Signature`
+  has 18 fixtures but all are `no_physics`). Synthetic map tests cover the
+  active path; coarse feasibility is cached per fixture-layout rebuild so the
+  inactive path stays within ~0.2% instruction overhead.
 
 ## Validation checklist per task
 
