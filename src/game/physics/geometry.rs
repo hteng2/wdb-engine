@@ -981,6 +981,7 @@ static EMPTY_LOCAL_POLY: std::sync::LazyLock<LocalPoly> = std::sync::LazyLock::n
 });
 
 /// Precomputed local polygon geometry for box/polygon shapes.
+#[inline]
 pub(super) fn local_polygon(shape: &LocalShape) -> &LocalPoly {
     match shape {
         LocalShape::Box { poly, .. } | LocalShape::Poly { poly, .. } => poly,
@@ -1429,6 +1430,7 @@ pub(super) fn world_manifold(
 
 /// Box2D `b2PositionSolverManifold`: returns the normal and per-point
 /// (world point, separation).
+#[inline]
 pub(super) fn position_manifold(
     kind: ManifoldKind,
     local_normal: V2,

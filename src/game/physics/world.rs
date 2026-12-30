@@ -2487,11 +2487,15 @@ impl World {
             let inv_mass_b = mass_b * self.bodies[b].inv_mass;
             let inv_ib = mass_b * self.bodies[b].inv_inertia;
             let mut pts = [(V2::default(), 0.0); 2];
-            let (normal, count) = {
+            let (normal, count, equalized_mass) = {
                 let c = &self.solver_contacts[ci];
                 let pa = &self.bodies[a];
                 let pb = &self.bodies[b];
-                position_manifold(
+                let eq = [
+                    c.points.first().map(|p| p.equalized_mass).unwrap_or(0.0),
+                    c.points.get(1).map(|p| p.equalized_mass).unwrap_or(0.0),
+                ];
+                let (normal, count) = position_manifold(
                     c.kind,
                     c.local_normal,
                     c.local_point,
@@ -2502,7 +2506,8 @@ impl World {
                     pb.pos,
                     pb.trig,
                     &mut pts,
-                )
+                );
+                (normal, count, eq)
             };
             for (j, (point, separation)) in pts[..count].iter().enumerate() {
                 let center_a = self.bodies[a].world_center();
@@ -2512,7 +2517,7 @@ impl World {
                 min_separation = min_separation.min(*separation);
                 let c_val =
                     (baumgarte * (*separation + LINEAR_SLOP)).clamp(-MAX_LINEAR_CORRECTION, 0.0);
-                let equalized = self.solver_contacts[ci].points[j].equalized_mass;
+                let equalized = equalized_mass[j];
                 let impulse = -equalized * c_val;
                 let p = normal * impulse;
                 if inv_mass_a != 0.0 || inv_ia != 0.0 {
