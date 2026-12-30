@@ -68,6 +68,24 @@ Starts at 30 ticks/sec.
 
 ## Benchmarking
 
+### Environment
+
+The throughput numbers below were measured on:
+
+- **Machine:** Intel Core Ultra 9 185H (22 logical CPUs, up to 5.1 GHz), 62 GiB RAM
+- **OS:** Linux 7.3.11-200.fc44.x86_64 (Fedora 44 kernel), CPU governor `performance`
+- **Toolchain:** `rustc`/`cargo` 1.97.1, Node.js v26.15.1
+- **Build:** `--offline` release/bench builds with Cargo profile `opt-level = 2`
+- **Measurement:** wall-clock timing in a single process, 10 timed iterations
+  per replay after warmup, no CPU pinning
+
+Wall-clock throughput is sensitive to CPU power/thermal state and scheduler
+noise; use the same machine and configuration for A/B comparisons, and consider
+pinning to one core (`taskset -c 0`) plus `perf stat -e cpu_core/cycles/u` for
+more stable optimization measurements.
+
+### Commands
+
 Synthetic and WDB map benchmarks:
 
 ```sh
