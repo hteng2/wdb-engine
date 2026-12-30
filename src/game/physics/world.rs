@@ -1995,7 +1995,11 @@ impl World {
                             let q_proxy = map_proxy_start + q_local;
                             let fat = broadphase.tree.nodes[q_proxy].aabb;
                             let group = &fixed.pairs[start..end];
-                            for fp in group {
+                            // The reference dynamic-tree query visits higher-index
+                            // map proxies first (right-first DFS); mirror that
+                            // order so simultaneous contacts are solved in the
+                            // same sequence.
+                            for fp in group.iter().rev() {
                                 let p_proxy = map_proxy_start + fp.p;
                                 if broadphase.tree.nodes[p_proxy].aabb.overlap(&fat) {
                                     self.process_fixed_map_pair(
