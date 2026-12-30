@@ -4,6 +4,8 @@ pub mod compiled;
 pub mod layout;
 pub mod queries;
 
-pub use compiled::CompiledMap;
+pub use compiled::{
+    BodyKey, CompiledBody, CompiledConstForce, CompiledFixture, CompiledJoint, CompiledMap,
+};
 pub use layout::{MapBodyLayout, MapFixtureLayout, MapJointLayout, MapLayout};
 pub use queries::StaticQueryCache;

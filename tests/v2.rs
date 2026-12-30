@@ -1,5 +1,7 @@
 use bonk_game::game::map::MapFile;
 use bonk_game::game::simulation::{create_new_state, SimInput, Simulation};
+use bonk_game::game::v2::map::CompiledMap;
+use bonk_game::game::v2::state::V2State;
 use bonk_game::game::v2::{V2Engine, V2Simulation};
 use serde_json::{json, Value};
 
@@ -35,6 +37,49 @@ fn test_map() -> MapFile {
     MapFile::load_str(json).expect("test map")
 }
 
+fn first_difference(a: &Value, b: &Value, path: &str) -> Option<String> {
+    if a == b {
+        return None;
+    }
+    match (a, b) {
+        (Value::Object(a_obj), Value::Object(b_obj)) => {
+            let keys: Vec<&String> = a_obj.keys().chain(b_obj.keys()).collect();
+            for key in keys {
+                let child = format!("{path}.{key}");
+                match (a_obj.get(key), b_obj.get(key)) {
+                    (Some(av), Some(bv)) => {
+                        if let Some(diff) = first_difference(av, bv, &child) {
+                            return Some(diff);
+                        }
+                    }
+                    (av, bv) => {
+                        return Some(format!("{child}: {av:?} != {bv:?}"));
+                    }
+                }
+            }
+            None
+        }
+        (Value::Array(a_arr), Value::Array(b_arr)) => {
+            let len = a_arr.len().max(b_arr.len());
+            for index in 0..len {
+                let child = format!("{path}[{index}]");
+                match (a_arr.get(index), b_arr.get(index)) {
+                    (Some(av), Some(bv)) => {
+                        if let Some(diff) = first_difference(av, bv, &child) {
+                            return Some(diff);
+                        }
+                    }
+                    (av, bv) => {
+                        return Some(format!("{child}: {av:?} != {bv:?}"));
+                    }
+                }
+            }
+            None
+        }
+        _ => Some(format!("{path}: {a:?} != {b:?}")),
+    }
+}
+
 fn assert_same_every_tick(
     map: &MapFile,
     gs: &Value,
@@ -42,6 +87,7 @@ fn assert_same_every_tick(
     inputs_per_tick: &[Vec<Option<SimInput>>],
 ) {
     let admin = json!({});
+    let compiled = CompiledMap::new(map);
     let mut exact = Simulation::new(initial, map, gs, &admin);
     let mut v2 = V2Simulation::new(initial, map, gs, &admin);
     assert_eq!(v2.to_value(), exact.to_value(), "fresh state mismatch");
@@ -56,6 +102,21 @@ fn assert_same_every_tick(
             "V2 state diverged at tick {}",
             tick + 1
         );
+        let v2_state = V2State::from_canonical(exact.state());
+        let v2_value = v2_state.to_value(initial, &compiled);
+        let exact_value = exact.to_value();
+        // On a round-reset tick the exact engine returns the lazily built
+        // reset state directly instead of serializing the typed state. The
+        // reset template bridge follows in the gameplay migration step.
+        if exact_value.get("dontInterpolate") != Some(&Value::Bool(true)) {
+            assert_eq!(
+                v2_value,
+                exact_value,
+                "V2 wire state diverged at tick {}: {}",
+                tick + 1,
+                first_difference(&v2_value, &exact_value, "$").unwrap_or_default()
+            );
+        }
         assert_eq!(
             v2.has_new_death(),
             exact.has_new_death(),

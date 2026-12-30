@@ -24,7 +24,7 @@ impl V2Engine {
     pub fn new(initial: &Value, map: &MapFile, gs: &Value, admin: &Value) -> Self {
         let compiled = CompiledMap::new(map);
         let oracle = Simulation::new(initial, map, gs, admin);
-        let state = V2State::from_canonical(oracle.state().clone());
+        let state = V2State::from_canonical(oracle.state());
         let arena = PhysicsArena::new(compiled.fixture_count());
         Self {
             compiled,
@@ -42,7 +42,7 @@ impl V2Engine {
         self.arena.step = self.arena.step.wrapping_add(1);
 
         self.oracle.step(inputs, self.compiled.map());
-        *self.state.canonical_mut() = self.oracle.state().clone();
+        self.state = V2State::from_canonical(self.oracle.state());
     }
 
     pub fn compiled_map(&self) -> &CompiledMap {
@@ -71,7 +71,7 @@ impl V2Engine {
 
     pub fn restart(&mut self) {
         self.oracle.restart();
-        *self.state.canonical_mut() = self.oracle.state().clone();
+        self.state = V2State::from_canonical(self.oracle.state());
         self.scratch.clear();
         self.arena.clear();
     }

@@ -57,8 +57,38 @@ pub fn get_f64(value: &Value, key: &str) -> Option<f64> {
     get_object(value, key).and_then(Value::as_f64)
 }
 
+pub fn get_f64_or(value: &Value, key: &str) -> f64 {
+    get_f64(value, key).unwrap_or(0.0)
+}
+
 pub fn get_i64(value: &Value, key: &str) -> Option<i64> {
     get_object(value, key).and_then(Value::as_i64)
+}
+
+/// Reference `vi` helper: converts through `f64 as i64`.
+pub fn get_i64_trunc(value: &Value, key: &str) -> i64 {
+    get_f64(value, key).map(|number| number as i64).unwrap_or(0)
+}
+
+/// Reference truthiness for a JSON value.
+pub fn truthy(value: Option<&Value>) -> bool {
+    match value {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(flag)) => *flag,
+        Some(Value::Number(number)) => number.as_f64().unwrap_or(0.0) != 0.0,
+        Some(Value::String(text)) => !text.is_empty(),
+        _ => true,
+    }
+}
+
+/// Reference `vb` helper for an object field.
+pub fn get_truthy(value: &Value, key: &str) -> bool {
+    match get_object(value, key) {
+        Some(Value::Bool(flag)) => *flag,
+        Some(Value::Null) | None => false,
+        Some(Value::Number(number)) => number.as_f64().unwrap_or(0.0) != 0.0,
+        Some(_) => false,
+    }
 }
 
 pub fn get_bool(value: &Value, key: &str) -> Option<bool> {
