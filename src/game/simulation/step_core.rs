@@ -191,8 +191,7 @@ pub(super) fn step_typed(
         }
     }
 
-    let reuse_disc_bodies = fast_contacts
-        && reuse_map_bodies
+    let reuse_disc_bodies = reuse_map_bodies
         && mode != Mode::Vtol
         && cache
             .world
@@ -282,7 +281,8 @@ pub(super) fn step_typed(
                         let old_density = fixture.density;
                         fixture.density = density;
                         mass_dirty = true;
-                        simple_disc_mass = body.fixed_rotation
+                        simple_disc_mass = fast_contacts
+                            && body.fixed_rotation
                             && fixture_count == 1
                             && matches!(
                                 fixture.shape.as_ref(),

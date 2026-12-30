@@ -23,10 +23,10 @@ task; report benchmarked performance every 5th task.
 - [x] **20. Reduce dynamic-tree insertion center math.** - Replaced per-node `/2` center math with doubled center sums; TRACK
       margins scaled back by `0.5` so cached topology margins are unchanged. - 20-iteration stat run: instructions 14.348B → 14.268B (**−0.56%**);
       cycles 4.849B → 4.868B (noise). - Parity: full `cargo test` + all 21 exact replays match.
-- [ ] **21. Reuse disc bodies across exact ticks (bit-exact mass recompute).**
-      Extend the fast-only persistent disc-body reuse path to the exact engine,
-      calling `recompute_mass` when density changes (instead of the fast ratio
-      shortcut) so output stays bit-identical.
+- [x] **21. Reuse disc bodies across exact ticks (bit-exact mass recompute).** - Extended persistent disc-body reuse to the exact engine; exact calls
+      `recompute_mass` when density changes while fast keeps the ratio
+      shortcut. - 20-iteration stat run: instructions 14.268B → 13.815B (**−3.2%**); cycles
+      4.868B → 4.581B (**−5.9%**). - Parity: full `cargo test` + all 21 exact replays match (every frame).
 - [ ] **17. Optimize island building.** `build_islands_into` ~2.2%; reduce
       adjacency/vector-push overhead while preserving expansion order.
       (Attempted flat CSR adjacency: regressed ~0.7% instructions / 1.2% cycles;
