@@ -143,13 +143,13 @@ the machine above:
 
 | Team size | Replays | Frames | V1 (ticks/s) | V2 (ticks/s) | V2 vs V1 |
 | --------- | ------: | -----: | -----------: | -----------: | -------: |
-| 1v1       |       1 |    450 |      166,458 |      174,658 |    1.05× |
-| 1v2       |       1 |    437 |      156,634 |      161,883 |    1.03× |
-| 2v2       |       2 |    900 |      128,758 |      134,625 |    1.05× |
-| 2v3       |       8 |  3,354 |      105,271 |      109,783 |    1.04× |
-| 3v3       |       9 |  3,683 |       82,405 |       85,360 |    1.04× |
+| 1v1       |       1 |    450 |      338,874 |      358,569 |    1.06× |
+| 1v2       |       1 |    437 |      320,133 |      332,947 |    1.04× |
+| 2v2       |       2 |    900 |      259,735 |      273,076 |    1.05× |
+| 2v3       |       8 |  3,354 |      219,917 |      227,884 |    1.04× |
+| 3v3       |       9 |  3,683 |      165,498 |      173,443 |    1.05× |
 
-V2 is consistently ~3–5% faster than V1 while remaining bit-identical. The
+V2 is consistently ~4–6% faster than V1 while remaining bit-identical. The
 table below is retained from the earlier 21-replay JS reference run;
 `replays/` now contains the filtered 9,647-replay dataset.
 
