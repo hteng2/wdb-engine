@@ -5,8 +5,8 @@
 //! cache, cap-zone marks, and per-tick scratch live here.
 
 use super::{CompiledBody, CompiledJoint, CompiledMap};
-use crate::game::v2::physics::{LocalShape, World};
 use crate::game::v2::gameplay::runtime::StepScratch;
+use crate::game::v2::physics::{LocalShape, World};
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Default)]
@@ -29,6 +29,10 @@ pub struct MapRuntime {
     pub(crate) joint_trig_cache: Vec<Option<LpjTrigCache>>,
     pub(crate) disc_shapes: Vec<(u64, Arc<LocalShape>)>,
     pub(crate) map_bodies_built: bool,
+    /// True when the persistent world's map-body tail already matches the
+    /// typed `state.physics.bodies` tail (set after a synced step and cleared
+    /// when the engine replaces the state on reset/restart).
+    pub(crate) map_body_state_synced: bool,
     pub(crate) map_cap_marks: Vec<(usize, (i32, i32))>,
     pub(crate) goal_cap_marks: Vec<(usize, (i32, i32))>,
     pub(crate) goal_cap_pairs: Vec<(i32, usize, usize, usize)>,
@@ -52,6 +56,7 @@ impl MapRuntime {
             joint_trig_cache: vec![None; joint_count],
             disc_shapes: Vec::new(),
             map_bodies_built: false,
+            map_body_state_synced: false,
             map_cap_marks: Vec::new(),
             goal_cap_marks: Vec::new(),
             goal_cap_pairs: Vec::new(),

@@ -82,6 +82,7 @@ impl V2Engine {
                 );
                 let physics = self.physics_template.clone();
                 self.state = V2State::from_value_with_physics(&light, physics);
+                self.runtime.map_body_state_synced = false;
                 self.fresh = Fresh::Reset {
                     state: light,
                     physics: self.runtime.compiled().normalized_physics_arc(),
@@ -122,6 +123,7 @@ impl V2Engine {
 
     pub fn restart(&mut self) {
         self.state.reset_from(&self.initial_state);
+        self.runtime.map_body_state_synced = false;
         self.fresh = Fresh::Initial;
     }
 }

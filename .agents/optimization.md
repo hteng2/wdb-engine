@@ -63,6 +63,14 @@ equality on every replay frame. Profile with callgrind on one 1v2 replay
       slice indexing. Replay 393347: rebuild 7.00M -> 6.88M instructions;
       step loop 28.57M -> 28.50M; total 50.35M -> 50.27M; all 21 replays
       bit-identical.
+- [x] **V2-7. Skip redundant map-body state sync on steady ticks.** Track
+      when the persistent world map-body tail already matches the written-back
+      typed `state.physics.bodies` tail (cleared on engine reset/restart). On
+      steady reused ticks, skip reading/rewriting every map body transform,
+      cached static AABB, and fixture vector, while still applying constant
+      forces and mapping slots. Replay 393347: `step_typed` 34.64M -> 33.91M
+      instructions (-2.1%); total 50.27M -> 49.54M (-1.45%); all 21 replays
+      bit-identical.
 - [ ] Remove remaining duplicate map-descriptor/state work between
       `CompiledMap`, `MapRuntime`, and `V2State` where it is not observable.
 - [ ] Optimize dynamic-tree rebuild/query while preserving exact DFS discovery
