@@ -387,60 +387,48 @@ fn wdb_ball_grapple_y150() {
     diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, 10.0);
 }
 
-/// A spinning deathball sits in mid-air against the right wall. Two nearby
-/// players enter grapple (action2) from opposite sides of the ball. The rotating
-/// grapple anchors pull on the ball and the fast engine diverges from the exact
-/// engine.
+/// Matches the web app setup: the deathball starts at its map spawn in mid-air
+/// above the floor and spinning, and a single red player above-right of it
+/// enters grapple (action2). There is no side-wall or ball-wall contact; the
+/// fast engine diverges from the exact engine after grapple entry.
 #[test]
-fn wdb_spinning_ball_two_grapples_fast() {
+fn wdb_spinning_ball_grapple_entry_fast() {
     let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
     if !wdb.exists() {
         return;
     }
     let map = MapFile::load(wdb).expect("WDB map");
+    // Same game settings as the web server.
     let gs = json!({
-        "map": "", "gt": 2, "wl": 3, "q": false, "tl": false, "tea": true,
-        "ga": "b", "mo": "sp", "bal": []
+        "map": "", "gt": 2, "wl": 999, "q": false, "tl": false, "tea": false,
+        "ga": "b", "mo": "sp", "bal": [], "maps": [1]
     });
-    let players = json!([{"id": 0, "team": 3}, {"id": 1, "team": 2}]);
+    let players = json!([{"id": 0, "team": 2}]);
     let mut initial = create_new_state(&players, &map, 0, None, &gs, false, false);
     initial["ftu"] = json!(-1);
     initial["fte"] = json!(-1);
-    let ppm = map.physics.ppm;
-    // Deathball tangent to the inner face of the right wall.
-    let bx = (355.0 - 12.5 - 12.5 + 365.0) / ppm;
-    let by = (50.0 + 250.0) / ppm;
-    initial["physics"]["bodies"][2]["p"] = json!([bx, by]);
+    let ball_p = initial["physics"]["bodies"][2]["p"].clone();
+    let bx = ball_p[0].as_f64().unwrap();
+    let by = ball_p[1].as_f64().unwrap();
     initial["physics"]["bodies"][2]["lv"] = json!([0.0, 0.0]);
     initial["physics"]["bodies"][2]["av"] = json!(40.0);
-    // Blue below-left of the ball, red above-left; neither is swinging yet.
-    let offsets: [(f64, f64); 2] = [(-1.5, 2.5), (-1.5, -2.5)];
-    for (i, &(dx, dy)) in offsets.iter().enumerate() {
-        initial["discs"][i]["x"] = json!(bx + dx);
-        initial["discs"][i]["y"] = json!(by + dy);
-        initial["discs"][i]["xv"] = json!(0.0);
-        initial["discs"][i]["yv"] = json!(0.0);
-    }
-    let blue = Some(SimInput {
-        action2: true,
-        ..Default::default()
-    });
+    // Red player starts above-right of the ball, not swinging.
+    initial["discs"][0]["x"] = json!(bx + 1.5);
+    initial["discs"][0]["y"] = json!(by - 3.5);
+    initial["discs"][0]["xv"] = json!(0.0);
+    initial["discs"][0]["yv"] = json!(0.0);
     let red = Some(SimInput {
         action2: true,
         ..Default::default()
     });
-    let inputs = vec![vec![blue, red]; 160];
-    // Sanity: both players successfully enter grapple on the spinning ball.
+    let inputs = vec![vec![red]; 160];
+    // Sanity: the player enters grapple on the spinning ball.
     let admin = json!({});
     let mut sim = Simulation::new(&initial, &map, &gs, &admin);
     sim.step(&inputs[0], &map);
     let out = sim.to_value();
     assert!(
         out["discs"][0]["swing"].is_object(),
-        "blue player should have entered grapple"
-    );
-    assert!(
-        out["discs"][1]["swing"].is_object(),
         "red player should have entered grapple"
     );
     diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, 10.0);
