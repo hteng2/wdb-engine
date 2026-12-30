@@ -32,7 +32,6 @@ impl World {
             fixed_pairs: None,
             map_fixed: None,
             fixture_layout_valid: false,
-            fixture_cull_feasible: false,
             joints_fresh: false,
             map_fixed_key: 0,
             map_fixed_key_valid: false,
@@ -219,7 +218,6 @@ impl World {
             off = off.saturating_add(b.fixtures.len() as u32);
         }
         self.fixture_offsets.push(off);
-        self.fixture_cull_feasible = self.compute_fixture_cull_feasible();
         if off != self.fixture_count {
             self.fixture_count = off;
             let cells = (off as usize).saturating_mul(off as usize);
@@ -1704,9 +1702,6 @@ impl World {
         for &(q, start, end) in &fixed.groups {
             let group = &fixed.pairs[start..end];
             let leaf = broadphase.proxies[q].2;
-            if leaf == NONE {
-                continue;
-            }
             let fat = broadphase.tree.nodes[leaf].aabb;
             // Directly test candidate partners first. Only when multiple
             // candidates overlap do we need the tree query to reproduce the
@@ -1715,7 +1710,7 @@ impl World {
             let mut single: Option<usize> = None;
             for (idx, fp) in group.iter().enumerate() {
                 let partner_leaf = broadphase.proxies[fp.p].2;
-                if partner_leaf != NONE && broadphase.tree.nodes[partner_leaf].aabb.overlap(&fat) {
+                if broadphase.tree.nodes[partner_leaf].aabb.overlap(&fat) {
                     overlap_count += 1;
                     single = Some(idx);
                     if overlap_count > 1 {
@@ -1965,9 +1960,6 @@ impl World {
                     // Non-map proxies (discs) are queried normally, in order.
                     for qb in 0..map_proxy_start {
                         let leaf = broadphase.proxies[qb].2;
-                        if leaf == NONE {
-                            continue;
-                        }
                         let fat = broadphase.tree.nodes[leaf].aabb;
                         scratch.pair_buffer.clear();
                         {
@@ -2001,16 +1993,11 @@ impl World {
                     if broadphase.flat {
                         for &(q_local, start, end) in &fixed.groups {
                             let q_proxy = map_proxy_start + q_local;
-                            if broadphase.proxies[q_proxy].2 == NONE {
-                                continue;
-                            }
                             let fat = broadphase.tree.nodes[q_proxy].aabb;
                             let group = &fixed.pairs[start..end];
                             for fp in group {
                                 let p_proxy = map_proxy_start + fp.p;
-                                if broadphase.proxies[p_proxy].2 != NONE
-                                    && broadphase.tree.nodes[p_proxy].aabb.overlap(&fat)
-                                {
+                                if broadphase.tree.nodes[p_proxy].aabb.overlap(&fat) {
                                     self.process_fixed_map_pair(
                                         fp,
                                         body_start,
@@ -2028,18 +2015,13 @@ impl World {
                     for &(q_local, start, end) in &fixed.groups {
                         let q_proxy = map_proxy_start + q_local;
                         let q_leaf = broadphase.proxies[q_proxy].2;
-                        if q_leaf == NONE {
-                            continue;
-                        }
                         let fat = broadphase.tree.nodes[q_leaf].aabb;
                         let group = &fixed.pairs[start..end];
                         let mut overlap_count = 0usize;
                         let mut single = 0usize;
                         for (idx, fp) in group.iter().enumerate() {
                             let partner_leaf = broadphase.proxies[map_proxy_start + fp.p].2;
-                            if partner_leaf != NONE
-                                && broadphase.tree.nodes[partner_leaf].aabb.overlap(&fat)
-                            {
+                            if broadphase.tree.nodes[partner_leaf].aabb.overlap(&fat) {
                                 overlap_count += 1;
                                 single = idx;
                                 if overlap_count > 1 {
@@ -2105,9 +2087,6 @@ impl World {
         scratch.pair_buffer.clear();
         for qb in 0..broadphase.proxies.len() {
             let leaf = broadphase.proxies[qb].2;
-            if leaf == NONE {
-                continue;
-            }
             let fat = broadphase.tree.nodes[leaf].aabb;
             let pair_buffer = &mut scratch.pair_buffer;
             broadphase_query(

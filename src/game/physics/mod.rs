@@ -1445,11 +1445,6 @@ pub struct World {
     /// True while `fixture_offsets`/`fixture_count` match the current body
     /// fixture layout.
     fixture_layout_valid: bool,
-    /// Cached coarse check from the last fixture-layout rebuild: a disc-only
-    /// world with a static/rotation-locked-shaped body carrying >= 8 physical
-    /// fixtures. Lets `compute_fixture_culling` bail in one branch on maps
-    /// (like WDB) where the optimization cannot apply.
-    fixture_cull_feasible: bool,
     /// Set by the typed step after rebuilding all joints with fresh impulse
     /// state, letting `step_with_begin` skip `reset_joints`.
     joints_fresh: bool,
@@ -1866,22 +1861,11 @@ struct TreeCache {
     min_margin: f64,
 }
 
-/// A single swept-AABB target used by velocity-aware fixture culling.
-#[derive(Clone, Copy)]
-struct CullTarget {
-    aabb: BroadAabb,
-    category_bits: u32,
-    mask_bits: u32,
-    body: usize,
-    is_static: bool,
-}
-
 /// Per-step broadphase state matching the reference `b2DynamicTreeBroadPhase`
 /// + `b2ContactManager` across end-of-solve and TOI `FindNewContacts` calls.
 #[derive(Default)]
 struct StepBroadphase {
     /// (body index, fixture index, leaf node id), in fixture creation order.
-    /// A leaf of `NONE` marks a culled placeholder proxy.
     proxies: Vec<(usize, usize, usize)>,
     /// Per proxy, the unexpanded fixture AABB at the step-initial transform
     /// (only populated by a full rebuild, empty when the cached tree is used).
@@ -1906,279 +1890,9 @@ struct StepBroadphase {
     /// Per-call canonical pair dedup matrix for `find_new_contacts` / flat detect.
     pair_seen: Vec<u32>,
     pair_gen: u32,
-    /// Velocity-aware fixture culling state for the current step.
-    cull_dominant: Option<usize>,
-    cull_mask: Vec<bool>,
-    cull_targets: Vec<CullTarget>,
-    cull_target_hits: Vec<usize>,
-    cull_prev_active: bool,
-}
-
-impl World {
-    /// Coarse fixture-culling feasibility scan used when the body/fixture
-    /// layout changes (see `fixture_cull_feasible`).
-    fn compute_fixture_cull_feasible(&self) -> bool {
-        let mut has_disc = false;
-        let mut any_large = false;
-        let mut total = 0usize;
-        for b in &self.bodies {
-            if b.is_arrow {
-                return false;
-            }
-            total += b.fixtures.len();
-            if b.is_disc {
-                if b.fixtures.len() > 1 {
-                    // Vtol discs have extra wing fixtures and rotate.
-                    return false;
-                }
-                has_disc = true;
-                continue;
-            }
-            if b.fixtures.len() >= 8 && b.fixtures.iter().filter(|f| !f.no_physics).count() >= 8 {
-                any_large = true;
-            }
-        }
-        has_disc && any_large && total >= 16
-    }
 }
 
 impl StepBroadphase {
-    #[inline]
-    fn is_culled(&self, body: usize, fixture: usize) -> bool {
-        self.cull_dominant == Some(body) && self.cull_mask.get(fixture).copied().unwrap_or(false)
-    }
-
-    fn empty_aabb() -> BroadAabb {
-        BroadAabb::new(
-            V2::new(f64::INFINITY, f64::INFINITY),
-            V2::new(f64::NEG_INFINITY, f64::NEG_INFINITY),
-        )
-    }
-
-    /// Velocity-aware swept-AABB fixture culling for a dominant static or
-    /// rotation-locked map body. Disabled unless a body has at least 8 physical
-    /// fixtures; exact mode aborts whenever contact-order preservation cannot
-    /// be guaranteed, while fast mode skips the tie-break guard.
-    fn compute_fixture_culling(&mut self, world: &World) {
-        self.cull_dominant = None;
-        self.cull_mask.clear();
-        self.cull_targets.clear();
-        if !world.fixture_cull_feasible {
-            return;
-        }
-        // Cheap single-pass feasibility scan: bail before any swept-AABB work
-        // unless there is a grapple-free, disc-only world with a large
-        // static/rotation-locked map body (>= 8 physical fixtures).
-        let mut has_disc = false;
-        let mut total_fixtures = 0usize;
-        let mut best: Option<(usize, usize)> = None;
-        for (bi, b) in world.bodies.iter().enumerate() {
-            if b.is_arrow {
-                return;
-            }
-            let mut fx_count = 0usize;
-            for f in b.fixtures.iter() {
-                if !f.no_physics {
-                    fx_count += 1;
-                }
-            }
-            total_fixtures += fx_count;
-            if b.is_disc {
-                if fx_count > 1 {
-                    // Vtol discs have extra wing fixtures and rotate.
-                    return;
-                }
-                has_disc = true;
-                continue;
-            }
-            if fx_count < 8 {
-                continue;
-            }
-            if best.is_some_and(|(_, best_count)| fx_count <= best_count) {
-                continue;
-            }
-            let has_prismatic = world
-                .prismatic_joints
-                .iter()
-                .any(|j| j.a == bi || j.b == bi);
-            let locked = b.kind == BodyKind::Static
-                || (b.fixed_rotation && b.ang_vel.abs() < 1e-4)
-                || (has_prismatic && b.angle.abs() < 1e-6 && b.ang_vel.abs() < 1e-4);
-            if locked {
-                best = Some((bi, fx_count));
-            }
-        }
-        if !has_disc || total_fixtures < 16 {
-            return;
-        }
-        let Some((dom_bi, _)) = best else {
-            return;
-        };
-        let dom_body = &world.bodies[dom_bi];
-        let dom_static = dom_body.kind == BodyKind::Static;
-        const DT: f64 = 1.0 / 30.0;
-        let vel_pad = |v: f64, margin: f64| -> (f64, f64) {
-            let disp = (v * DT).clamp(-2.0, 2.0);
-            if disp >= 0.0 {
-                (margin, disp + margin)
-            } else {
-                (-disp + margin, margin)
-            }
-        };
-        let (dom_px0, dom_px1, dom_py0, dom_py1) = if dom_static {
-            (0.12, 0.12, 0.12, 0.12)
-        } else {
-            let (x0, x1) = vel_pad(dom_body.vel.x, 0.25);
-            let (y0, y1) = vel_pad(dom_body.vel.y, 0.25);
-            (x0, x1, y0, y1)
-        };
-        let fixture_aabb = |b: &Body, f: &Fixture| -> BroadAabb {
-            if let Some((lo, hi)) = f.static_aabb {
-                return BroadAabb::new(lo, hi);
-            }
-            let (lo, hi) = f
-                .shape
-                .aabb_with_trig(b.pos, b.angle, b.trig.cos, b.trig.sin);
-            BroadAabb::new(lo, hi)
-        };
-        // Collect all swept targets: alive/dead disc bodies (conservative) and
-        // non-dominant map bodies that can collide with the dominant body.
-        for (bi, b) in world.bodies.iter().enumerate() {
-            if bi == dom_bi || b.is_arrow {
-                continue;
-            }
-            if b.is_disc {
-                let (px0, px1) = vel_pad(b.vel.x, 0.28);
-                let (py0, py1) = vel_pad(b.vel.y, 0.28);
-                for f in b.fixtures.iter().filter(|f| !f.no_physics) {
-                    let a = fixture_aabb(b, f);
-                    let aabb = BroadAabb::new(
-                        V2::new(a.lo.x - px0, a.lo.y - py0),
-                        V2::new(a.hi.x + px1, a.hi.y + py1 + 0.15),
-                    );
-                    self.cull_targets.push(CullTarget {
-                        aabb,
-                        category_bits: f.filter_cat,
-                        mask_bits: f.filter_mask,
-                        body: bi,
-                        is_static: false,
-                    });
-                }
-                continue;
-            }
-            if b.kind == BodyKind::Static && dom_static {
-                continue;
-            }
-            if b.kind != BodyKind::Static && b.ang_vel.abs() >= 1e-4 {
-                // Rotating target: swept AABB would need an angular bound.
-                self.cull_targets.clear();
-                return;
-            }
-            let target_static = b.kind == BodyKind::Static;
-            let (px0, px1, py0, py1) = if target_static {
-                (0.12, 0.12, 0.12, 0.12)
-            } else {
-                let (x0, x1) = vel_pad(b.vel.x, 0.28);
-                let (y0, y1) = vel_pad(b.vel.y, 0.28);
-                (x0, x1, y0, y1)
-            };
-            for f in b.fixtures.iter().filter(|f| !f.no_physics) {
-                let a = fixture_aabb(b, f);
-                let aabb = BroadAabb::new(
-                    V2::new(a.lo.x - px0, a.lo.y - py0),
-                    V2::new(a.hi.x + px1, a.hi.y + py1),
-                );
-                self.cull_targets.push(CullTarget {
-                    aabb,
-                    category_bits: f.filter_cat,
-                    mask_bits: f.filter_mask,
-                    body: bi,
-                    is_static: target_static,
-                });
-            }
-        }
-        self.cull_target_hits.clear();
-        self.cull_target_hits.resize(self.cull_targets.len(), 0);
-        self.cull_mask.clear();
-        self.cull_mask.resize(dom_body.fixtures.len(), false);
-        let mut any_culled = false;
-        let mut abort = false;
-        for (fi, f) in dom_body.fixtures.iter().enumerate() {
-            if f.no_physics {
-                continue;
-            }
-            let a = fixture_aabb(dom_body, f);
-            let padded = BroadAabb::new(
-                V2::new(a.lo.x - dom_px0, a.lo.y - dom_py0),
-                V2::new(a.hi.x + dom_px1, a.hi.y + dom_py1),
-            );
-            let mut any_hit = false;
-            for (ti, t) in self.cull_targets.iter().enumerate() {
-                if (f.filter_mask & t.category_bits) == 0 || (t.mask_bits & f.filter_cat) == 0 {
-                    continue;
-                }
-                if padded.overlap(&t.aabb) {
-                    any_hit = true;
-                    if !world.fast_contacts {
-                        self.cull_target_hits[ti] += 1;
-                        if self.cull_target_hits[ti] >= 2 {
-                            abort = true;
-                            break;
-                        }
-                    }
-                }
-            }
-            if abort {
-                break;
-            }
-            if any_hit {
-                continue;
-            }
-            self.cull_mask[fi] = true;
-            any_culled = true;
-        }
-        if !any_culled || abort {
-            self.cull_mask.clear();
-            self.cull_dominant = None;
-            return;
-        }
-        if !world.fast_contacts {
-            // Removing dominant fixtures changes tree topology; abort if any
-            // target could have >= 2 contacts so contact order stays exact.
-            for (ti, t) in self.cull_targets.iter().enumerate() {
-                let hits = self.cull_target_hits[ti];
-                if hits == 0 {
-                    continue;
-                }
-                let mut total = hits;
-                for (tj, o) in self.cull_targets.iter().enumerate() {
-                    if tj == ti || t.body == o.body || (t.is_static && o.is_static) {
-                        continue;
-                    }
-                    if (t.mask_bits & o.category_bits) != 0
-                        && (o.mask_bits & t.category_bits) != 0
-                        && t.aabb.overlap(&o.aabb)
-                    {
-                        total += 1;
-                        if total >= 2 {
-                            abort = true;
-                            break;
-                        }
-                    }
-                }
-                if abort {
-                    break;
-                }
-            }
-            if abort {
-                self.cull_mask.clear();
-                self.cull_dominant = None;
-                return;
-            }
-        }
-        self.cull_dominant = Some(dom_bi);
-    }
-
     #[inline]
     fn begin_pair_dedup(&mut self, n: usize) -> u32 {
         let size = n.saturating_mul(n);
@@ -2431,17 +2145,11 @@ impl StepBroadphase {
 
     /// Rebuild the broadphase tree from step-initial body transforms.
     fn rebuild(&mut self, world: &World) {
-        self.compute_fixture_culling(world);
-        let culling = self.cull_dominant.is_some();
-        let had_culling = self.cull_prev_active;
-        self.cull_prev_active = culling;
-        let cull_active = culling || had_culling;
         let flat = world.fast_contacts
             && !world.bodies.iter().any(|b| b.is_arrow)
             && world.map_fixed.is_some();
         self.flat = flat;
-        let cache_eligible =
-            !flat && !cull_active && !world.bodies.iter().any(|b| b.is_disc || b.is_arrow);
+        let cache_eligible = !flat && !world.bodies.iter().any(|b| b.is_disc || b.is_arrow);
         let cache = if cache_eligible {
             self.cache.take()
         } else {
@@ -2473,7 +2181,7 @@ impl StepBroadphase {
                 }
             }
         }
-        if flat && !cull_active {
+        if flat {
             let layout_stable = self.flat_valid
                 && self.flat_layout.len() == world.bodies.len()
                 && world.bodies.iter().enumerate().all(|(bi, b)| {
@@ -2530,7 +2238,6 @@ impl StepBroadphase {
             fixture_count.saturating_mul(2).saturating_sub(1)
         };
         if !flat
-            && !cull_active
             && self.exact_layout.len() == world.bodies.len()
             && self
                 .exact_layout
@@ -2592,19 +2299,6 @@ impl StepBroadphase {
                     self.fixture_proxies.push(None);
                     continue;
                 }
-                let pi = self.proxies.len();
-                if self.is_culled(bi, fi) {
-                    let empty = Self::empty_aabb();
-                    if flat {
-                        let node = &mut self.tree.nodes[pi];
-                        node.set_aabb(empty);
-                        node.user = pi;
-                    }
-                    self.proxies.push((bi, fi, NONE));
-                    self.tight_aabbs.push(empty);
-                    self.fixture_proxies.push(Some(pi));
-                    continue;
-                }
                 let (lo, hi) = match f.static_aabb {
                     Some(aabb) => aabb,
                     None => {
@@ -2618,6 +2312,7 @@ impl StepBroadphase {
                         f.shape.aabb_with_trig(pos, angle, cos, sin)
                     }
                 };
+                let pi = self.proxies.len();
                 let tight = BroadAabb::new(lo, hi);
                 let leaf = if flat {
                     let ext = 0.1;
@@ -2738,9 +2433,6 @@ impl StepBroadphase {
                 continue;
             };
             let leaf = self.proxies[pidx].2;
-            if leaf == NONE {
-                continue;
-            }
             let a1 = if reuse_first {
                 self.tight_aabbs[pidx]
             } else {
@@ -2799,9 +2491,6 @@ impl StepBroadphase {
         } = self;
         for &qidx in move_buffer.iter() {
             let qleaf = proxies[qidx].2;
-            if qleaf == NONE {
-                continue;
-            }
             let fat = tree.nodes[qleaf].aabb;
             broadphase_query(flat, proxy_count, tree, &fat, |found_pi| {
                 if found_pi == qidx {
@@ -2842,88 +2531,5 @@ impl StepBroadphase {
 impl Default for World {
     fn default() -> Self {
         Self::new()
-    }
-}
-
-#[cfg(test)]
-mod fixture_culling_tests {
-    use super::*;
-    use std::sync::Arc;
-
-    fn test_world(dominant_fixtures: usize, near_disc: bool) -> World {
-        let mut world = World::new();
-        let (map_cat, map_mask) = fixture_filter_bits(false, false, 1, 0b1111, true);
-        let mut dom = Body::default();
-        dom.kind = BodyKind::Static;
-        for i in 0..dominant_fixtures {
-            let mut f = Fixture::default();
-            let (cx, cy) = if near_disc && i == 0 {
-                (0.0, 0.0)
-            } else {
-                (i as f64 * 1000.0, 1000.0)
-            };
-            f.shape = Arc::new(LocalShape::new_box(V2::new(cx, cy), V2::new(1.0, 1.0), 0.0));
-            f.filter_cat = map_cat;
-            f.filter_mask = map_mask;
-            dom.fixtures.push(f);
-        }
-        world.bodies.push(dom);
-        let mut disc = Body::default();
-        disc.kind = BodyKind::Dynamic;
-        disc.is_disc = true;
-        let (disc_cat, disc_mask) = fixture_filter_bits(true, false, 1, 0b1111, true);
-        let mut df = Fixture::default();
-        df.shape = Arc::new(LocalShape::Circle {
-            c: V2::new(0.0, 0.0),
-            r: 1.0,
-        });
-        df.filter_cat = disc_cat;
-        df.filter_mask = disc_mask;
-        disc.fixtures.push(df);
-        world.bodies.push(disc);
-        world.fixture_cull_feasible = world.compute_fixture_cull_feasible();
-        world
-    }
-
-    #[test]
-    fn culling_activates_and_skips_far_fixtures() {
-        let world = test_world(15, true);
-        let mut bp = StepBroadphase::default();
-        bp.compute_fixture_culling(&world);
-        assert_eq!(bp.cull_dominant, Some(0));
-        assert!(
-            !bp.cull_mask[0],
-            "fixture overlapping the disc must be kept"
-        );
-        assert!(bp.cull_mask[1..].iter().all(|&c| c), "far fixtures culled");
-
-        // The fast engine skips the exact contact-order tie-break guard and
-        // still culls the same far fixtures.
-        let mut fast = test_world(15, true);
-        fast.fast_contacts = true;
-        bp.compute_fixture_culling(&fast);
-        assert_eq!(bp.cull_dominant, Some(0));
-        assert!(bp.cull_mask[1..].iter().all(|&c| c));
-    }
-
-    #[test]
-    fn culling_inactive_without_large_body() {
-        let mut world = World::new();
-        let mut small = Body::default();
-        small.kind = BodyKind::Static;
-        for i in 0..4 {
-            let mut f = Fixture::default();
-            f.shape = Arc::new(LocalShape::new_box(
-                V2::new(i as f64 * 1000.0, 1000.0),
-                V2::new(1.0, 1.0),
-                0.0,
-            ));
-            small.fixtures.push(f);
-        }
-        world.bodies.push(small);
-        world.fixture_cull_feasible = world.compute_fixture_cull_feasible();
-        let mut bp = StepBroadphase::default();
-        bp.compute_fixture_culling(&world);
-        assert_eq!(bp.cull_dominant, None);
     }
 }
