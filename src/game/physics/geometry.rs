@@ -184,10 +184,8 @@ pub(super) struct Rot {
 impl Rot {
     #[inline]
     pub(super) fn from_angle(angle: f64) -> Self {
-        Self {
-            c: safe_cos(angle),
-            s: safe_sin(angle),
-        }
+        let (s, c) = safe_sin_cos(angle);
+        Self { c, s }
     }
     /// Same formula as `V2::rotated(angle)`.
     #[inline]

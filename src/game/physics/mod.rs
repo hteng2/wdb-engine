@@ -66,6 +66,21 @@ pub(crate) fn safe_cos(r: f64) -> f64 {
     js_round(r.cos() * 10000000.0) / 10000000.0
 }
 
+/// Combined `safe_sin` + `safe_cos` so the compiler can emit one sin/cos
+/// evaluation. Bit-identical to calling each separately.
+#[inline]
+pub(crate) fn safe_sin_cos(r: f64) -> (f64, f64) {
+    if r == 0.0 {
+        return (r, 1.0);
+    }
+    let s = r.sin();
+    let c = r.cos();
+    (
+        js_round(s * 10000000.0) / 10000000.0,
+        js_round(c * 10000000.0) / 10000000.0,
+    )
+}
+
 /// Reference `SafeTrig.safeTan`.
 pub(crate) fn safe_tan(r: f64) -> f64 {
     js_round(r.tan() * 10000000.0) / 10000000.0
@@ -113,8 +128,7 @@ impl V2 {
     }
     /// Rotate with the reference Box2D `b2Mat22` SafeTrig-rounded sin/cos.
     pub fn rotated(self, angle: f64) -> Self {
-        let c = safe_cos(angle);
-        let s = safe_sin(angle);
+        let (s, c) = safe_sin_cos(angle);
         Self::new(self.x * c - self.y * s, self.x * s + self.y * c)
     }
     /// Rotate with full-precision trig (game code that calls `Math.cos/sin`).
@@ -338,8 +352,7 @@ impl LocalShape {
     }
 
     pub fn aabb(&self, pos: V2, angle: f64) -> (V2, V2) {
-        let cos = safe_cos(angle);
-        let sin = safe_sin(angle);
+        let (sin, cos) = safe_sin_cos(angle);
         self.aabb_with_trig(pos, angle, cos, sin)
     }
 

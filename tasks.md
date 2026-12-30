@@ -106,6 +106,13 @@ each task; report benchmarked performance every 5th task.
     - Parity: full `cargo test`, `work/check_replays.sh`, and 200-tick 2v2 JS
       long-parity checkpoint match.
 
+- [x] **18. Fuse safe sin/cos evaluations.**
+    - Added `safe_sin_cos` (bit-identical single sin/cos pair) and used it in
+      `V2::rotated`, `LocalShape::aabb`, and `Rot::from_angle`.
+    - 20-iteration stat run: instructions 14.709B → 14.691B (**−0.1%**); cycles
+      4.8805B → 4.8424B (**−0.8%**).
+    - Parity: full `cargo test` + `work/check_replays.sh` (all 21 replays match).
+
 ## Open tasks
 
 - [x] **8. Optimize dynamic-tree rebuild/insertion (broadphase).** - Specialized `DynamicTree::insert_leaf` with const-generic margin
@@ -133,17 +140,17 @@ each task; report benchmarked performance every 5th task.
 - [ ] **12. TOI/GJK follow-up.** `compute_toi_pair` 4.39% +
       `distance_gjk` 2.82% (~7.2%); root-find/separation evaluation and GJK
       simplex work.
-- [ ] **18. Remaining sin/cos follow-up.** `__sincos_fma` ~3.9% plus remaining
-      sin/cos; identify exact callers (body sync/TOI/geometry) and cache/hoist
-      only bitwise-identical angle evaluations.
+
 - [ ] **14. Position solver follow-up.** `solve_contact_position` 6.28% +
       `solve_joint_position` 4.66% (~10.9%) after the first-pass cleanup.
 
 - [ ] **16. Investigate `step_typed` hot loop details.** `step_typed` is still
       ~11.9% with `step_with_begin` closure ~3.3%; use line-level attribution to
       split per-disc parsing, joint setup, contact callbacks, and state writeback.
-- [ ] **17. Optimize island building.** `build_islands_into` ~2.3%; reduce
+- [ ] **17. Optimize island building.** `build_islands_into` ~2.2%; reduce
       adjacency/vector-push overhead while preserving expansion order.
+      (Attempted flat CSR adjacency: regressed ~0.7% instructions / 1.2% cycles;
+      reverted.)
 
 ## Latest profile snapshot (after task 15)
 
