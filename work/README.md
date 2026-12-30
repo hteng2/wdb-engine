@@ -52,4 +52,9 @@ algorithms.
   because V8's first pass is ~1.5-1.7x slower while tiering up. For short
   replay-like workloads, use e.g. `--warmup-passes 5` or 5-10 full warmup
   passes before measuring steady-state throughput.
+- `bench_js_replays.js` — reference JS engine replay throughput grouped by
+  team size. Mirrors `benches/replay_throughput.rs` by decoding each replay's
+  input stream, skipping duplicate replays, and timing `GameState.step` over
+  each replay's frames after a warmup pass (usage:
+  `node work/bench_js_replays.js [--replays DIR] [--iters N]`).
 - `demystify/` — protocol/map-format notes from the DemystifyBonk reference.
