@@ -39,11 +39,10 @@ pub(crate) fn js_round(x: f64) -> f64 {
     if x >= 9.0e15 || x <= -9.0e15 {
         return x.floor();
     }
-    let mut i = x as i64;
-    if (i as f64) > x {
-        i -= 1;
-    }
-    let f = i as f64;
+    // For finite values in this range `floor` gives the truncation-toward-
+    // negative-infinity integer directly (bit-identical to the old
+    // cast-to-i64 + adjust sequence).
+    let f = x.floor();
     if x - f >= 0.5 {
         f + 1.0
     } else {
@@ -243,8 +242,20 @@ impl Trig {
         let s = angle.sin();
         let c = angle.cos();
         let cos = js_round(c * 10000000.0) / 10000000.0;
-        let sin = js_round(s * 10000000.0) / 10000000.0;
-        let nsin = js_round(-s * 10000000.0) / 10000000.0;
+        let ss = s * 10000000.0;
+        let sr = js_round(ss);
+        let sin = sr / 10000000.0;
+        // `js_round(-ss)` differs from `-js_round(ss)` only at exact half-integer
+        // ties (round toward +inf) and signed zero; derive it without a third
+        // rounding pass while preserving those bit-for-bit.
+        let nsr = if ss == 0.0 {
+            -sr
+        } else if sr - ss == 0.5 {
+            1.0 - sr
+        } else {
+            (-sr) + 0.0
+        };
+        let nsin = nsr / 10000000.0;
         Self {
             cos,
             sin,

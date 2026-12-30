@@ -86,6 +86,17 @@ each task; report benchmarked performance every 5th task.
       IndexMap/serde clone cost mostly gone.
     - Parity: full `cargo test` + `work/check_replays.sh` (all 21 replays match).
 
+- [x] **13. Trig rounding fast path.**
+    - Rewrote `js_round` using `f64::floor()` instead of a truncating i64
+      cast/adjust sequence (proven bit-identical over random and tie-edge values).
+    - Derived `Trig::nsin` from the rounded sine (`js_round(-ss)` differs from
+      `-js_round(ss)` only at exact half-integer ties / signed zero, handled
+      explicitly), removing one third of the trig rounding work.
+    - 20-iteration stat run: instructions 14.944B → 14.763B (**−1.2%**); cycles
+      5.1043B → 4.8849B (**−4.3%**).
+    - Parity: full `cargo test`, `work/check_replays.sh` (all 21 replays match),
+      and 200-tick 2v2 JS long-parity checkpoint match.
+
 ## Open tasks
 
 - [x] **8. Optimize dynamic-tree rebuild/insertion (broadphase).** - Specialized `DynamicTree::insert_leaf` with const-generic margin
@@ -113,9 +124,9 @@ each task; report benchmarked performance every 5th task.
 - [ ] **12. TOI/GJK follow-up.** `compute_toi_pair` 4.39% +
       `distance_gjk` 2.82% (~7.2%); root-find/separation evaluation and GJK
       simplex work.
-- [ ] **13. Trig follow-up.** `__sincos_fma` 3.68% plus remaining sin/cos;
-      identify exact callers (body sync/TOI/geometry) and cache/hoist only
-      bitwise-identical angle evaluations.
+- [ ] **18. Remaining sin/cos follow-up.** `__sincos_fma` ~3.9% plus remaining
+      sin/cos; identify exact callers (body sync/TOI/geometry) and cache/hoist
+      only bitwise-identical angle evaluations.
 - [ ] **14. Position solver follow-up.** `solve_contact_position` 6.28% +
       `solve_joint_position` 4.66% (~10.9%) after the first-pass cleanup.
 - [ ] **15. Compact `DynamicTree` node layout.** Current `TreeNode` is 80 bytes
@@ -128,17 +139,18 @@ each task; report benchmarked performance every 5th task.
 - [ ] **17. Optimize island building.** `build_islands_into` ~2.3%; reduce
       adjacency/vector-push overhead while preserving expansion order.
 
-## Latest profile snapshot (after task 7)
+## Latest profile snapshot (after task 13)
 
-- 20-iteration stat run: 5.1043B cycles, 14.944B instructions (task 6 baseline:
+- 20-iteration stat run: 4.8849B cycles, 14.763B instructions (task 6 baseline:
   5.2295B / 15.629B); cycles fluctuate, prefer instructions and relative
   symbol shares.
-- Top symbols: `step_typed` 12.59%, `solve_contact_position` 6.72%,
-  `insert_leaf::<false,true>` 6.61%, `detect_contacts` 5.41%, `rebuild` 5.25%,
-  `solve_joint_position` 4.62%, `compute_toi_pair` 4.39%, `synchronize_body`
-  4.30%, `find_new_contacts` 4.17%, `__sincos_fma` 3.91%, `step_with_begin`
-  closure 3.21%, `distance_gjk` 2.77%, `build_islands_into` 2.16%, `memmove`
-  1.68%, `solve_contact_velocity` 1.87%
+- Top symbols: `step_typed` 11.96%, `insert_leaf::<false,true>` 7.37%,
+  `detect_contacts` 6.02%, `solve_contact_position` 5.98%,
+  `synchronize_body` 4.26%, `rebuild` 4.12%, `find_new_contacts` 4.08%,
+  `__sincos_fma` 3.89%, `solve_joint_position` 3.53%, `compute_toi_pair` 3.37%,
+  `step_with_begin` closure 3.07%, `distance_gjk` 2.98%,
+  `build_islands_into` 2.66%, `solve_contact_velocity` 1.99%, `memmove` 1.87%,
+  `floor` 1.84%
 
 ## Validation checklist per task
 
