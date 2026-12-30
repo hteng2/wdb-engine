@@ -34,7 +34,7 @@ tradeoffs, and reproducible benchmarks.
   with `create_new_state`, carries scores/`lscr`/`rc`, and sets
   `dontInterpolate = true`. This happens inside the normal step call; callers
   do not need a separate reset API.
-- `Simulation::to_value()` returns a clone of the original template when the
+- `V1Simulation::to_value()` returns a clone of the current template when the
   state is still fresh/after a reset, otherwise serializes `SimState`. Keep
   this in mind when mutating or comparing returned values. `to_value()` is a
   full serialization; for hot loops use `sim.state()` when JSON is not needed.
@@ -77,7 +77,7 @@ tradeoffs, and reproducible benchmarks.
       4 = out-of-bounds (`y > 500/ppm` or distance from `(365,250)/ppm` greater
       than `850/ppm`).
     - If map `ms.re` (respawn) is enabled, dead discs respawn except for reason 3. `discDeaths` entries are retained for 90 ticks (`f` counts up).
-    - `Simulation::has_new_death()` is true only when a fresh entry (`f == 0`)
+    - `V1Simulation::has_new_death()` is true only when a fresh entry (`f == 0`)
       appears this tick; it is not synonymous with a round reset.
 - Serialization parity details:
     - `serde_json` is built with `preserve_order`; `Num` preserves integer vs
@@ -204,13 +204,12 @@ operation order, not just its formulas:
   fixtures created/inserted in fixture-creation order; `FindNewContacts`
   queries moved proxies. Ordering of tree queries affects contact creation
   order and therefore solver results.
-- The exact engine keeps the dynamic-tree path and a cached-topology fast path
+- The V1 engine keeps the dynamic-tree path and a cached-topology fast path
   for map-only worlds (no discs/arrows), where minute body motion cannot change
   the tree topology decision margin.
-- The fast engine uses a flat linear scan over proxy fat AABBs (0.1 margin)
-  instead of the tree, plus precomputed candidate groups (`FixedPairs` /
-  `map_fixed`) for map fixtures. This changes discovery internals but keeps the
-  ascending proxy order where it matters.
+- The former fast engine used a flat linear scan over proxy fat AABBs (0.1
+  margin) instead of the tree, plus precomputed candidate groups (`FixedPairs`
+  / `map_fixed`) for map fixtures.
 - Dense contact lookup: `contact_index` was replaced with a
   generation-stamped fixture-pair matrix. Its lookup is exact and removes
   hashing from hot contact paths.
@@ -281,15 +280,16 @@ benchmark and WDB replay. Wall-clock throughput varies with thermal state;
 `perf stat -e cpu_core/cycles/u` is more stable for A/B.
 
 - Replay `bonkverse-replay-6-390742.json` (WDB, 2v2 grapple, 370 frames):
-    - exact vs generic reference: **370/370 frames bit-identical**
-    - fast vs exact max position deviation: **0.111 px**
-    - deaths: exact frame 273, fast frame 273
+    - V1 vs generic reference: **370/370 frames bit-identical**
+    - legacy fast vs V1 max position deviation: **0.111 px**
+    - deaths: V1 frame 273, legacy fast frame 273
     - 60-tick rewind windows: **370/370 within 10 px**, worst **0.006 px**
 - Synthetic side-by-side throughput:
-    - 2v2 grapple: exact ~158k ticks/s, fast ~294k ticks/s (~1.87×)
-    - 1v1 grapple: exact ~263k ticks/s, fast ~409k ticks/s (~1.56×)
-- Starting accurate fast configuration was ~251k ticks/s on the 2v2 benchmark;
-  current fast configuration is ~17% faster with the same order of accuracy.
+    - 2v2 grapple: V1 ~158k ticks/s, legacy fast ~294k ticks/s (~1.87×)
+    - 1v1 grapple: V1 ~263k ticks/s, legacy fast ~409k ticks/s (~1.56×)
+- Starting accurate legacy-fast configuration was ~251k ticks/s on the 2v2
+  benchmark; the final legacy-fast configuration was ~17% faster with the same
+  order of accuracy.
 
 ### Optimization pitfalls (do not repeat blindly)
 

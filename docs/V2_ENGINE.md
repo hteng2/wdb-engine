@@ -2,10 +2,10 @@
 
 ## Goal
 
-Build a second-generation simulation engine (`V2`) that replaces the current
+Build a second-generation simulation engine (`V2`) that replaces the former
 fast engine while matching the current V1 engine's behavior.
 
-The existing fast engine was an experiment in changing contact handling while
+The former fast engine was an experiment in changing contact handling while
 keeping the V1 engine's representation and data flow. That made accuracy
 hard to reason about: small shortcuts (contact ordering, trig caching, and
 post-hoc static resolution) produced rare but large divergences when
@@ -275,12 +275,12 @@ equality.
    narrowphase, contact table, islands, solver, TOI).
 4. **Gameplay layer** (done): inputs, stamina, swings, arrows, cap zones,
    deaths, rounds, and reset construction are ported into V2.
-5. **Full parity gate** (done): all tests pass; all 21 replays match exact
-   bit-for-bit on every frame; `work/check_replays.sh` checks both generic and
-   V2 parity.
+5. **Full parity gate** (done): all tests pass; all replay files match V1
+   bit-for-bit on every frame; `work/check_replays.sh` checks latest-20-per-team
+   generic parity and full-set V1/V2 parity.
 6. **Public API + adapters** (done): `V2Simulation` mirrors the persistent
    driver; `SimInput` is shared from `game::input`.
-7. **Optimize with profile-driven changes** (ongoing): V2 baseline matches exact
+7. **Optimize with profile-driven changes** (ongoing): V2 baseline matches V1
    throughput; continue with bit-identical optimizations checked against the
    parity gate after each change.
 8. **Switch consumers** (in progress): `replay_throughput` and `replay_bench`
@@ -288,7 +288,7 @@ equality.
 
 ## Non-goals for V2
 
-- No tolerance-based "fast engine" shortcuts in the core implementation.
+- No tolerance-based shortcuts like those of the former fast engine.
 - No new gameplay modes or map-format changes.
 - No change to external JSON state semantics.
 - No implicit nondeterminism from hash iteration, memory layout, or floating

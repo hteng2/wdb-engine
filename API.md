@@ -1,4 +1,4 @@
-# Simulation API
+# Simulation API (V1/V2)
 
 This crate exposes the reference-compatible bonk simulation through
 `bonk_game::game::simulation`. The unit of simulation is one serialized
@@ -537,9 +537,9 @@ from the same current state:
   per branch from the same cloned `Value` state.
 - For the JSON API, clone the `Value` state per branch and reuse one
   `StepCache` sequentially for the same map.
-- For a 60-tick accuracy check from an exact trajectory, the repository’s
-  `benches/replay_bench.rs` does exactly this: it constructs a fresh
-  `V2Simulation` from each V1 state and steps forward 60 ticks.
+- For replay parity, the repository’s `benches/replay_bench.rs` constructs
+  `V1Simulation` and `V2Simulation` from the same replay state and input stream
+  and compares canonical state on every frame.
 
 ## Minimal checklist for a 60-step rollout
 

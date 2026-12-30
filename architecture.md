@@ -24,7 +24,7 @@ There are three layers, each usable on its own:
    (`distance`, `revolute`, `prismatic`, `gear`, plus map gameplay variants
    such as `lpj`/`lsj`), broadphase, narrowphase manifolds, island solver and
    continuous collision (TOI).
-3. **Simulation** (`simulation/`) ports the reference `GameState`: player
+3. **V1 simulation** (`simulation/`) ports the reference `GameState`: player
    discs, inputs, stamina, grapple swings, arrows/projectiles, cap zones, deaths,
    rounds, scores and the per-tick physics world rebuild contract.
 
@@ -226,6 +226,6 @@ the optimization plan live in `docs/V2_ENGINE.md` and
 | Optimization | Shared reference pipeline                  | Own profile-driven optimizations               |
 
 V2 replaces the former fast engine: tolerance-based divergence is not part of
-V2. Both engines preserve exact canonical state output; replay parity checks
-ignore only the visual-only `shk` field. Benchmark and machine details are in
-`README.md`; optimization findings are in `.agents/optimization.md`.
+V2. Both engines preserve bit-identical canonical state output; replay parity
+checks ignore only the visual-only `shk` field. Benchmark and machine details
+are in `README.md`; optimization findings are in `.agents/optimization.md`.
