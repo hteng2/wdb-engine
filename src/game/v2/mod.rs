@@ -3,20 +3,20 @@
 //! V2 is a clean-room execution layer around the reference game semantics.
 //! The design and invariants live in `docs/V2_ENGINE.md`.
 //!
-//! The first milestone establishes the module boundaries and data model:
+//! Module boundaries and data model:
 //!
 //! - [`wire`] owns canonical JSON state/template handling.
 //! - [`state`] owns typed gameplay state, dense ids, and step scratch.
 //! - [`map`] owns compiled immutable map data and static query caches.
 //! - [`physics`] owns the runtime physics arena, contact table, and solver
 //!   scaffolding.
-//! - [`gameplay`] owns gameplay events and the phase pipeline.
-//! - [`engine`] owns the public tick loop.
+//! - [`gameplay`] owns gameplay events, input/action handling, and the phase
+//!   pipeline.
+//! - [`engine`] owns the public tick loop and reset lifecycle.
 //!
-//! During the bootstrap milestone `engine::V2Engine` keeps the exact engine as
-//! an oracle bridge while the individual phases are ported. The differential
-//! tests compare V2 against the exact engine after every tick, so replacing the
-//! bridge with native V2 phases is validated continuously.
+//! `engine::V2Engine` runs the native V2 tick pipeline. The exact engine is
+//! kept as the differential oracle in tests; replay and input-log parity are
+//! checked bit-for-bit against it.
 
 pub mod engine;
 pub mod gameplay;

@@ -81,29 +81,29 @@ flowchart TD
 Proposed layout under `src/game/v2/`:
 
 - `wire/`
-  - `value.rs`: canonical `serde_json::Value` reader/writer
-  - `template.rs`: preserves unknown keys, key order, and number kind
-  - `compat.rs`: adapters matching `Simulation`/`FastSimulation` API
+    - `value.rs`: canonical `serde_json::Value` reader/writer
+    - `template.rs`: preserves unknown keys, key order, and number kind
+    - `compat.rs`: adapters matching `Simulation`/`FastSimulation` API
 - `state/`
-  - `game_state.rs`: typed gameplay state (discs, projectiles, cap zones,
-    scores, round state, settings, admin state)
-  - `scratch.rs`: reusable per-tick scratch buffers
-  - `ids.rs`: stable dense ids for map bodies, dynamic bodies, fixtures,
-    joints, contacts
+    - `game_state.rs`: typed gameplay state (discs, projectiles, cap zones,
+      scores, round state, settings, admin state)
+    - `scratch.rs`: reusable per-tick scratch buffers
+    - `ids.rs`: stable dense ids for map bodies, dynamic bodies, fixtures,
+      joints, contacts
 - `map/`
-  - `compiled.rs`: immutable compiled map data
-  - `layout.rs`: reference-order body/fixture/joint layout
-  - `queries.rs`: precomputed grapple targets, floor tags, cap-zone
-    candidates, static geometry
+    - `compiled.rs`: immutable compiled map data
+    - `layout.rs`: reference-order body/fixture/joint layout
+    - `queries.rs`: precomputed grapple targets, floor tags, cap-zone
+      candidates, static geometry
 - `physics/`
-  - `world.rs`: runtime physics arena
-  - `broadphase.rs`: deterministic proxy/tree or ordered candidate scan
-  - `narrowphase.rs`: exact manifold generation
-  - `solver.rs`: islands, velocity/position iterations, TOI
-  - `contact_table.rs`: dense persistent contact records
+    - `world.rs`: runtime physics arena
+    - `broadphase.rs`: deterministic proxy/tree or ordered candidate scan
+    - `narrowphase.rs`: exact manifold generation
+    - `solver.rs`: islands, velocity/position iterations, TOI
+    - `contact_table.rs`: dense persistent contact records
 - `gameplay/`
-  - `step.rs`: input handling, stamina, grapple attachment, projectiles
-  - `events.rs`: death, cap-zone, team-goal, shake, round transitions
+    - `step.rs`: input handling, stamina, grapple attachment, projectiles
+    - `events.rs`: death, cap-zone, team-goal, shake, round transitions
 - `engine.rs`: owns `V2State`, `CompiledMap`, `World`, scratch, and implements
   the tick pipeline.
 
@@ -265,14 +265,15 @@ equality.
 
 ## Migration plan
 
-1. **Design + skeleton** (current branch): document invariants, create module
-   layout, add wire adapter types and id/arena scaffolding.
-2. **Map compiler + state model**: port `MapFile`/normalized physics into
-   immutable `CompiledMap`; implement `V2State` and canonical JSON round-trip
-   tests (including unknown keys).
-3. **Physics core**: port geometry, narrowphase, contact table, islands,
-   solver, and TOI with a phase-order test harness. Add differential tests
-   against exact on simple synthetic maps first.
+1. **Design + skeleton** (done): document invariants, create module layout,
+   add wire adapter types and id/arena scaffolding.
+2. **Map compiler + state model** (done): port `MapFile`/normalized physics
+   into immutable `CompiledMap`; implement `V2State` and canonical JSON
+   round-trip tests.
+3. **Physics core** (in progress): V2 now owns compiled map runtime, typed
+   state, and the ported tick pipeline driving the persistent world/contact
+   solver; next is replacing the shared physics core with V2-owned arena
+   storage and adding the phase-order trace harness.
 4. **Gameplay layer**: port discs/inputs/stamina/swings/arrows/cap zones/
    deaths/rounds and reset semantics.
 5. **Full parity gate**: run all existing tests, all replays, and every input
