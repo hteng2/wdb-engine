@@ -204,11 +204,26 @@ pinned to CPU 0. Baseline 20-iteration stat run:
       11.067B → 10.870B (**−1.8%**). - Fast throughput (10 iters): 1v1 514,467; 1v2 478,171; 2v2 407,209;
       2v3 296,034; 3v3 225,670 ticks/s. - Accuracy metrics unchanged; full tests and all 21 exact replay parity
       checks match.
-- [ ] **F2. Fast-mode TOI rotation reuse.**
-- [ ] **F3. Fast-mode per-tick setup skips** (step_initial copy, fixture index
-      rebuild when layout unchanged, fresh-joint reset).
+- [x] **F2. Fast-mode TOI rotation reuse.** - `compute_toi_pair_fast` reuses cached body trig for sweep starts whose
+      angle drifted < `1e-3` rad instead of evaluating `Rot::from_angle` per
+      pair (exact path unchanged). - 20-iteration stat run: cycles 3.429B → 3.422B (**−0.2%**); instructions
+      10.870B → 10.828B (**−0.4%**). - Accuracy metrics unchanged; full tests and all 21 exact replay parity
+      checks match.
+- [x] **F3. Fast-mode per-tick setup skips** (step_initial copy, fixture index
+      rebuild when layout unchanged, fresh-joint reset). - Added `fixture_layout_valid` to skip `rebuild_fixture_index` when fast
+      body/fixture layout is unchanged; skipped `step_initial` snapshot and
+      fresh-joint `reset_joints` in fast mode; fast `synchronize_body` reuses
+      the rebuild's tight AABBs directly. - 20-iteration stat run: cycles 3.422B → 3.335B (**−2.5%**); instructions
+      10.828B → 10.721B (**−1.0%**). - Accuracy metrics unchanged; full tests and all 21 exact replay parity
+      checks match.
 - [ ] **F4. Fast flat broadphase query/rebuild optimization.**
+      Target: `rebuild` layout rescan/trig, `synchronize_body` fat-AABB update,
+      flat broadphase scan bounds checking.
 - [ ] **F5. Fast-mode solver/joint hot-path micro-optimizations.**
+
+### Milestone (after F5)
+
+Report benchmarked fast throughput and accuracy before/after F1–F5.
 
 ## Validation checklist per task
 

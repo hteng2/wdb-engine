@@ -31,6 +31,7 @@ impl World {
             fast_contacts: false,
             fixed_pairs: None,
             map_fixed: None,
+            fixture_layout_valid: false,
             map_fixed_key: 0,
             map_fixed_key_valid: false,
             disabled_collision: Vec::new(),
@@ -60,6 +61,7 @@ impl World {
             }
         }
         self.fixed_pairs = None;
+        self.fixture_layout_valid = false;
         self.reset_step_state();
     }
 
@@ -78,6 +80,7 @@ impl World {
             }
         }
         self.fixed_pairs = None;
+        self.fixture_layout_valid = false;
         self.reset_step_state();
     }
 
@@ -96,6 +99,7 @@ impl World {
             }
         }
         self.fixed_pairs = None;
+        self.fixture_layout_valid = false;
         self.reset_step_state();
     }
 
@@ -198,6 +202,9 @@ impl World {
     /// Recompute the global fixture offsets and the dense pair-matrix size
     /// after bodies have been created for this step.
     fn rebuild_fixture_index(&mut self) {
+        if self.fast_contacts && self.fixture_layout_valid {
+            return;
+        }
         self.fixture_offsets.clear();
         let mut off = 0u32;
         for b in &self.bodies {
@@ -212,6 +219,7 @@ impl World {
             self.contact_cells.resize(cells, 0);
             self.bump_contact_gen();
         }
+        self.fixture_layout_valid = true;
     }
 
     #[inline]
@@ -333,6 +341,7 @@ impl World {
     fn add_body_inner(&mut self, mut body: Body) -> usize {
         Self::finish_body(&mut body);
         self.bodies.push(body);
+        self.fixture_layout_valid = false;
         self.bodies.len() - 1
     }
 
@@ -369,6 +378,7 @@ impl World {
     /// Append a body by initializing it in place in the `bodies` buffer,
     /// reusing the previous tick's slot when one exists.
     pub fn add_body_in_place(&mut self, make: impl FnOnce(&mut Body)) -> usize {
+        self.fixture_layout_valid = false;
         let idx = self.build_cursor;
         self.build_cursor = idx + 1;
         if idx < self.bodies.len() {
@@ -1009,10 +1019,12 @@ impl World {
         self.toi_begin_contacts.clear();
         self.raw_death_contacts.clear();
         self.step_initial.clear();
-        for b in &self.bodies {
-            self.step_initial.push((b.pos, b.angle));
+        if !self.fast_contacts {
+            for b in &self.bodies {
+                self.step_initial.push((b.pos, b.angle));
+            }
+            self.reset_joints();
         }
-        self.reset_joints();
         self.rebuild_disabled_collision_pairs();
         self.rebuild_fixture_index();
         if self.fixed_pairs.is_none() {

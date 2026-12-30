@@ -1442,6 +1442,9 @@ pub struct World {
     /// Precomputed map-only pairs for worlds that also contain discs (local
     /// map body/proxy indices; installed with a per-step offset).
     map_fixed: Option<FixedPairs>,
+    /// True while `fixture_offsets`/`fixture_count` match the current body
+    /// fixture layout (fast-engine setup reuse).
+    fixture_layout_valid: bool,
     map_fixed_key: u64,
     map_fixed_key_valid: bool,
     /// Body pairs that cannot collide because of a joint (refreshed per tick).
@@ -2404,11 +2407,12 @@ impl StepBroadphase {
             && pos2.y.to_bits() == pos1.y.to_bits()
             && angle2.to_bits() == angle1.to_bits();
         let reuse_first = self.tight_aabbs.len() == self.proxies.len()
-            && world.step_initial.get(bi).map_or(false, |&(p, a)| {
-                p.x.to_bits() == pos1.x.to_bits()
-                    && p.y.to_bits() == pos1.y.to_bits()
-                    && a.to_bits() == angle1.to_bits()
-            });
+            && (world.fast_contacts
+                || world.step_initial.get(bi).map_or(false, |&(p, a)| {
+                    p.x.to_bits() == pos1.x.to_bits()
+                        && p.y.to_bits() == pos1.y.to_bits()
+                        && a.to_bits() == angle1.to_bits()
+                }));
         // A body that did not move at all keeps every leaf's fat AABB unchanged
         // (the rebuild leaf already contains the tight AABB), so no proxy moves
         // or gets buffered.
