@@ -200,7 +200,7 @@
         return response.text();
     }
 
-    function buildEngineModule(alphaSrc, Box2D) {
+    function buildEngineModule(alphaSrc, Box2D, SafeTrig) {
         const marker = '            I["panAmount"] = 0.8;';
         const idx = alphaSrc.indexOf(marker);
         if (idx < 0) throw new Error("engine marker not found");
@@ -248,6 +248,7 @@
             "window",
             "globalThis",
             "requirejs",
+            "SafeTrig",
             "__scope",
             head + tail,
         );
@@ -259,6 +260,7 @@
             scope,
             scope,
             requirejs,
+            SafeTrig,
             scope,
         );
         if (typeof scope.__GameState !== "function") {
@@ -279,7 +281,7 @@
         new Function("define", "SafeTrig", box2dSrc)(function (fn) {
             Box2D = fn();
         }, SafeTrig);
-        const GameState = buildEngineModule(alphaSrc, Box2D);
+        const GameState = buildEngineModule(alphaSrc, Box2D, SafeTrig);
         return { GameState: GameState, map: JSON.parse(mapText) };
     }
 
