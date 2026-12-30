@@ -40,7 +40,8 @@ benches/
 ├── bonk_bench.rs             WDB simulation benchmark
 ├── fast_mismatch.rs          exact vs fast accuracy/throughput comparison
 ├── replay_bench.rs           replay accuracy + throughput check
-└── replay_throughput.rs      replay throughput grouped by team size
+├── replay_throughput.rs      replay throughput grouped by team size
+└── state_roundtrip.rs        state Value translation/step/output throughput
 tests/
 ├── physics.rs                physics engine integration tests
 ├── refcheck.rs               reference metric assertions
@@ -114,6 +115,10 @@ cargo bench --offline --bench replay_bench -- \
 # throughput grouped by team size for exact, fast, and V2
 cargo bench --offline --bench replay_throughput -- --engine all --iters 10
 cargo bench --offline --bench replay_throughput -- --engine v2 --iters 10
+
+# full state round-trip: state Value -> translation -> ticks -> output Value
+cargo bench --offline --bench state_roundtrip -- --engine all --output final --iters 5
+cargo bench --offline --bench state_roundtrip -- --engine all --output each --iters 5
 
 # exact vs fast accuracy and throughput on synthetic rounds
 cargo bench --offline --bench fast_mismatch -- \

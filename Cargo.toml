@@ -30,6 +30,11 @@ path = "benches/replay_throughput.rs"
 harness = false
 
 [[bench]]
+name = "state_roundtrip"
+path = "benches/state_roundtrip.rs"
+harness = false
+
+[[bench]]
 name = "fast_mismatch"
 path = "benches/fast_mismatch.rs"
 harness = false
