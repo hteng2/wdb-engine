@@ -162,6 +162,7 @@ pub(super) enum CachedJoint {
 pub(super) struct LpjTrigCache {
     pub(super) p_angle_bits: u64,
     pub(super) body_angle_bits: u64,
+    pub(super) body_angle: f64,
     pub(super) local_axis: V2,
     /// Constant for a fixed map joint angle; independent of the body angle.
     pub(super) endpoint: V2,

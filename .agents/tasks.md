@@ -223,11 +223,32 @@ pinned to CPU 0. Baseline 20-iteration stat run:
       layout scan: stale `flat_dynamic` entries after resets panicked tests. - 20-iteration stat run: cycles 3.335B → 3.337B (neutral); instructions
       10.721B → 10.645B (**−0.7%**). - Accuracy metrics unchanged; full tests and all 21 exact replay parity
       checks match.
-- [ ] **F5. Fast-mode solver/joint hot-path micro-optimizations.**
+- [x] **F5. Fast-mode cached trig reuse for small angle drift.** - Map-body state refresh and cached `lpj` joint local-axis reuse the
+      cached trig when the angle changed < `1e-6` rad in fast mode
+      (same fast tolerance as `Body::sync_from_center`; exact unchanged). - 20-iteration stat run: cycles 3.337B → 3.322B (**−0.5%**); instructions
+      10.645B → 10.591B (**−0.5%**). - Accuracy metrics unchanged; full tests and all 21 exact replay parity
+      checks match.
 
-### Milestone (after F5)
+### Milestone F1–F5
 
-Report benchmarked fast throughput and accuracy before/after F1–F5.
+- **Cycles (20-iter stat run):** 3.513B → 3.322B (**−5.4%**)
+- **Instructions:** 11.067B → 10.591B (**−4.3%**)
+- **Fast throughput (mean ticks/s, 10–20 iters):**
+
+| Team | Baseline | After F1–F5 | Change |
+| ---- | -------: | ----------: | -----: |
+| 1v1  |  489,466 |     545,245 | +11.4% |
+| 1v2  |  442,704 |     476,411 |  +7.6% |
+| 2v2  |  366,271 |     430,403 | +17.5% |
+| 2v3  |  282,129 |     297,677 |  +5.5% |
+| 3v3  |  213,161 |     226,339 |  +6.2% |
+
+- **Accuracy:** synthetic 10 px tolerance tests pass; replay 60-tick rewind
+  metrics unchanged (8808/8824 within 10 px, worst 47.707 px on 393009,
+  29 presence-mismatch windows on 393009/393851).
+- **Profile after F5:** top symbols remain `step_typed` ~19%,
+  `solve_contact_position` ~8%, `solve_joint_position` ~6%,
+  `synchronize_body` ~4%, `__sincos_fma` ~4%, `distance_gjk` ~3.5%.
 
 ## Validation checklist per task
 

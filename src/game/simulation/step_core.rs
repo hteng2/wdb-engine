@@ -414,9 +414,12 @@ pub(super) fn step_typed(
                 || angle.to_bits() != body.angle.to_bits();
             body.pos = position;
             if angle.to_bits() != body.angle.to_bits() {
+                let skip_trig = fast_contacts && (angle - body.angle).abs() < 1e-6;
                 body.angle = angle;
-                body.trig = Trig::from_angle(angle);
-                body.center_offset = body.trig.rot(body.local_center);
+                if !skip_trig {
+                    body.trig = Trig::from_angle(angle);
+                    body.center_offset = body.trig.rot(body.local_center);
+                }
             }
             if needs_static_override {
                 // The map's cached static AABB was built at the map transform;
@@ -598,7 +601,9 @@ pub(super) fn step_typed(
                 let (endpoint, local_axis) = match cached_trig {
                     Some(c) if c.p_angle_bits == p_angle_bits => {
                         let endpoint = c.endpoint;
-                        if c.body_angle_bits == body_angle_bits {
+                        let close =
+                            fast_contacts && (c.body_angle - engine_body_a_angle).abs() < 1e-6;
+                        if c.body_angle_bits == body_angle_bits || close {
                             (endpoint, c.local_axis)
                         } else {
                             let local_axis = V2::new(
@@ -609,6 +614,7 @@ pub(super) fn step_typed(
                                 *slot = Some(LpjTrigCache {
                                     p_angle_bits,
                                     body_angle_bits,
+                                    body_angle: engine_body_a_angle,
                                     local_axis,
                                     endpoint,
                                 });
@@ -629,6 +635,7 @@ pub(super) fn step_typed(
                             *slot = Some(LpjTrigCache {
                                 p_angle_bits,
                                 body_angle_bits,
+                                body_angle: engine_body_a_angle,
                                 local_axis,
                                 endpoint,
                             });
