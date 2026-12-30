@@ -377,6 +377,21 @@ impl LocalShape {
         self.aabb_with_trig(pos, angle, cos, sin)
     }
 
+    /// Upper bound (L1 norm) on the distance from the body origin to any
+    /// shape-local point. Used to bound how far a fixture AABB can move when
+    /// the body rotates.
+    #[inline]
+    fn sweep_radius_bound(&self) -> f64 {
+        match self {
+            LocalShape::Circle { c, .. } => c.x.abs() + c.y.abs(),
+            LocalShape::Box { c, half, .. } => c.x.abs() + c.y.abs() + half.x.abs() + half.y.abs(),
+            LocalShape::Poly { pts, .. } => pts
+                .iter()
+                .map(|p| p.x.abs() + p.y.abs())
+                .fold(0.0, f64::max),
+        }
+    }
+
     #[inline(always)]
     pub fn aabb_with_trig(&self, pos: V2, angle: f64, cos: f64, sin: f64) -> (V2, V2) {
         let _ = angle;
@@ -2432,6 +2447,26 @@ impl StepBroadphase {
                 let (lo1, hi1) = f.shape.aabb_with_trig(pos1, angle1, cos1, sin1);
                 BroadAabb::new(lo1, hi1)
             };
+            {
+                let dx = (pos2.x - pos1.x).abs();
+                let dy = (pos2.y - pos1.y).abs();
+                let rot = f.shape.sweep_radius_bound() * (angle2 - angle1).abs();
+                // Small cushion above floating-point roundoff so the bound is
+                // only ever conservative.
+                let pad = 1e-9;
+                let sx = dx + rot + pad;
+                let sy = dy + rot + pad;
+                let leaf_aabb = self.tree.nodes[leaf].aabb;
+                if leaf_aabb.lo.x <= a1.lo.x - sx
+                    && leaf_aabb.lo.y <= a1.lo.y - sy
+                    && a1.hi.x + sx <= leaf_aabb.hi.x
+                    && a1.hi.y + sy <= leaf_aabb.hi.y
+                {
+                    // The new tight AABB is inside the existing fat leaf
+                    // AABB, so `move_proxy` would be a no-op.
+                    continue;
+                }
+            }
             let a2 = if same_second {
                 a1
             } else {

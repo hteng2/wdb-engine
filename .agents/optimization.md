@@ -48,6 +48,15 @@ equality on every replay frame. Profile with callgrind on one 1v2 replay
       `compute_toi_pair` 2.70M -> 2.03M instructions (-24.6%); step loop
       29.49M -> 29.03M (-1.54%); total 51.27M -> 50.81M; all 21 replays
       bit-identical.
+- [x] **V2-5. Bound-checked skip of no-op proxy moves.** In
+      `StepBroadphase::synchronize_body`, bound the fixture AABB motion from the
+      body transform delta (translation + rotation radius bound) and skip the
+      new AABB computation/combine/`move_proxy` when the existing fat leaf AABB
+      provably still contains it. This avoids recollecting jittering dynamic
+      floor box AABBs and redundant tree work. Replay 393347:
+      `synchronize_body` 3.09M -> 2.63M instructions (-14.9%); step loop
+      29.03M -> 28.57M (-1.58%); total 50.81M -> 50.35M; all 21 replays
+      bit-identical.
 - [ ] Remove remaining duplicate map-descriptor/state work between
       `CompiledMap`, `MapRuntime`, and `V2State` where it is not observable.
 - [ ] Optimize dynamic-tree rebuild/query while preserving exact DFS discovery
