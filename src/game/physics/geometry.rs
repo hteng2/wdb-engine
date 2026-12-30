@@ -935,8 +935,12 @@ fn compute_toi_pair_impl<const LOCK: bool>(a: &Body, fa: usize, b: &Body, fb: us
     let proxy_b = DistanceProxy::from_fixture(&b.fixtures[fb]);
     // Reuse the body's cached trig when the sweep start matches its current
     // angle; `Trig::from_angle` and `Rot::from_angle` compute the same bits.
+    // Fast mode also accepts the current trig when the angle drifted slightly
+    // since the sweep start, avoiding a per-pair trig evaluation.
     let rot_hint = |body: &Body| -> Option<Rot> {
-        if body.sweep_angle0.to_bits() == body.angle.to_bits() {
+        if body.sweep_angle0.to_bits() == body.angle.to_bits()
+            || (LOCK && (body.sweep_angle0 - body.angle).abs() < 1e-3)
+        {
             Some(Rot {
                 c: body.trig.cos,
                 s: body.trig.sin,
