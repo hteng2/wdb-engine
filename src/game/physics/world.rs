@@ -1151,6 +1151,18 @@ impl World {
 
     fn post_impulse_for(&self, ci: usize) -> PostImpulse {
         let c = &self.solver_contacts[ci];
+        let normal_impulse = c.points.first().map(|p| p.normal_impulse).unwrap_or(0.0);
+        if self.fast_contacts {
+            return PostImpulse {
+                a: c.a,
+                fa: c.fa,
+                b: c.b,
+                fb: c.fb,
+                normal_impulse,
+                normal: V2::default(),
+                point: V2::default(),
+            };
+        }
         let ba = &self.bodies[c.a];
         let bb = &self.bodies[c.b];
         let ra = fixture_radius(&ba.fixtures[c.fa]);
@@ -1178,7 +1190,7 @@ impl World {
             fa: c.fa,
             b: c.b,
             fb: c.fb,
-            normal_impulse: c.points.first().map(|p| p.normal_impulse).unwrap_or(0.0),
+            normal_impulse,
             normal,
             point: if count > 0 { pts[0] } else { V2::default() },
         }
@@ -2207,6 +2219,20 @@ impl World {
 
     fn build_contact_infos_into(&self, out: &mut Vec<ContactInfo>) {
         for c in &self.solver_contacts {
+            if self.fast_contacts {
+                // Fast mode only consumes contact ids and death flags.
+                out.push(ContactInfo {
+                    a: c.a,
+                    b: c.b,
+                    fa: c.fa,
+                    fb: c.fb,
+                    normal: V2::default(),
+                    penetration: 0.0,
+                    death_a: c.death_a,
+                    death_b: c.death_b,
+                });
+                continue;
+            }
             let ba = &self.bodies[c.a];
             let bb = &self.bodies[c.b];
             let mut pts = [(V2::default(), 0.0); 2];

@@ -174,6 +174,42 @@ each task; report benchmarked performance every 5th task.
   `build_islands_into` 2.66%, `solve_contact_velocity` 1.99%, `memmove` 1.87%,
   `floor` 1.84% (profile taken after task 13; layout change is incremental)
 
+## Fast engine optimization tasks
+
+Profile/benchmark setup: fast engine, 21 unique replays, full input streams,
+pinned to CPU 0. Baseline 20-iteration stat run:
+`taskset -c 0 perf stat -e cpu_core/cycles/u,instructions -- replay_throughput --engine fast --iters 20`:
+
+- **3.513B cycles, 11.067B instructions**
+- Fast throughput (10 iters): 1v1 489,466; 1v2 442,704; 2v2 366,271;
+  2v3 282,129; 3v3 213,161 ticks/s
+- Fast profile (`perf record -e cpu_core/cycles/u -F 4000`): `step_typed`
+  17.7%, `solve_contact_position` 8.2%, `solve_joint_position` 5.7%,
+  `synchronize_body` 4.1%, `detect_contacts` 4.2%, `step_with_begin` closure
+  4.0%, `__sincos_fma` 3.6%, `distance_gjk` 3.5%, `rebuild` 3.3%,
+  `build_islands_into` 3.0%, `solve_contact_velocity` 2.9%, `memmove` 2.9%,
+  `solve_fast_toi` 2.5%, `find_new_contacts` 2.6%,
+  `solve_joint_velocity` 2.0%, `compute_toi_pair_fast` 1.9%
+- Fast accuracy baseline (21 replays, `replay_bench`): synthetic tolerance
+  tests pass at 10 px; replay 60-tick rewind windows are within 10 px on 20/21
+  replays (393009: 434/450, worst 47.7 px; 393851: 8 windows with presence
+  mismatch). Full-trajectory deviation can exceed 10 px after death/reset
+  divergence; gate on not regressing rewind/presence metrics and synthetic
+  tolerance.
+
+- [x] **F1. Skip feedback-only world output geometry in fast mode.**
+      `ContactInfo` and `PostImpulse` normal/point geometry are only used by
+      exact-mode contact/shake effects; fast mode skips shake and only reads
+      contact ids and `normal_impulse`. - 20-iteration stat run: cycles 3.513B → 3.429B (**−2.4%**); instructions
+      11.067B → 10.870B (**−1.8%**). - Fast throughput (10 iters): 1v1 514,467; 1v2 478,171; 2v2 407,209;
+      2v3 296,034; 3v3 225,670 ticks/s. - Accuracy metrics unchanged; full tests and all 21 exact replay parity
+      checks match.
+- [ ] **F2. Fast-mode TOI rotation reuse.**
+- [ ] **F3. Fast-mode per-tick setup skips** (step_initial copy, fixture index
+      rebuild when layout unchanged, fresh-joint reset).
+- [ ] **F4. Fast flat broadphase query/rebuild optimization.**
+- [ ] **F5. Fast-mode solver/joint hot-path micro-optimizations.**
+
 ## Validation checklist per task
 
 - [ ] `cargo build --release --offline --all-targets`
