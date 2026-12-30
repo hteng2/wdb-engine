@@ -1700,7 +1700,11 @@ impl DynamicTree {
             return;
         }
         let mut sibling = self.root;
-        let mut min_margin = self.min_margin;
+        let mut min_margin = if TRACK {
+            self.min_margin
+        } else {
+            f64::INFINITY
+        };
         // SAFETY: every node index stored in the tree refers to a live slot in
         // `self.nodes`. `allocate_node` is only called after the traversal.
         unsafe {
@@ -1742,7 +1746,9 @@ impl DynamicTree {
                 }
             }
         }
-        self.min_margin = min_margin;
+        if TRACK {
+            self.min_margin = min_margin;
+        }
         let node1 = self.nodes[sibling].parent;
         let node2 = if REBUILD {
             let n = self.rebuild_cursor;
@@ -2126,9 +2132,9 @@ impl StepBroadphase {
                     V2::new(tight.hi.x + EXT, tight.hi.y + EXT),
                 ));
                 node.user = pi;
-                node.parent = NONE;
-                node.child1 = NONE;
-                node.child2 = NONE;
+                // Leaf node ids are deterministic for a fixed layout and
+                // are never reused as internal nodes; their child links are
+                // already NONE and `insert_leaf_rebuild` sets the parent.
                 tree.insert_leaf_rebuild(leaf);
                 pi += 1;
             }

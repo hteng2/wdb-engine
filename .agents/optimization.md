@@ -14,6 +14,8 @@ task; report benchmarked performance every 5th task.
       setup, post-solve work, and state readback/writeback.
 - [ ] **12. TOI/GJK follow-up.** `compute_toi_pair` 4.0% + `distance_gjk`
       3.4% (~7.4%); root-find/separation evaluation and GJK simplex work.
+      (Inlining simplex/support helpers + single-vertex support fast path was
+      neutral in instructions; reverted.)
 - [ ] **14. Position solver follow-up.** `solve_contact_position` 6.2% +
       `solve_joint_position` 4.5% (~10.7%); inline/equalized-mass micro-pass
       done, further solver reductions remain.
