@@ -47,6 +47,23 @@ NOTES.md                      engine/physics findings and optimization notes
 
 ## Run
 
+### Browser game
+
+```sh
+cargo run --release --offline --bin web_server
+# open http://127.0.0.1:8080
+```
+
+The server loads `../wdb-experiments/WDB.json` by default (override with
+`--map FILE.json`, `--port`, `--host`, `--tps`) and runs a single red-team
+player. The browser talks to the engine over `/ws` (WebSocket):
+
+- Move: **I / J / K / L** (up / left / down / right)
+- **F** action 1, **D** action 2
+- Toolbar: ticks/sec, pause/continue, step forward, reset state
+
+Starts at 30 ticks/sec.
+
 ```sh
 cargo bench --offline --bench bonk_bench -- --player-suite
 
