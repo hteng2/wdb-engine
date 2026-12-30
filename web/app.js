@@ -18,6 +18,14 @@
     let tps = Number(tpsInput.value) || 30;
     let paused = false;
 
+    // JS reference-engine overlay state.
+    let jsEngine = null;
+    let jsGame = null;
+    let jsState = null;
+    let jsTick = null;
+    let jsGs = null;
+    let jsQueue = [];
+
     const KEY_BITS = {
         KeyI: 4, // up
         KeyJ: 1, // left
@@ -79,11 +87,171 @@
         }
     }
 
+    function applyJsMessage(msg) {
+        if (!jsEngine) {
+            jsQueue.push(msg);
+            return;
+        }
+        if (!jsGame) {
+            jsGame = new jsEngine.GameState();
+        }
+        if (msg.gs) {
+            jsGs = Object.assign({}, msg.gs, { map: jsEngine.map });
+        }
+        if (msg.fullState) {
+            jsState = JSON.parse(JSON.stringify(msg.fullState));
+            jsTick = typeof msg.tick === "number" ? msg.tick : 0;
+            return;
+        }
+        if (msg.type === "state" && jsState && typeof msg.tick === "number") {
+            if (jsTick !== null && msg.tick === jsTick + 1) {
+                stepJs(msg.inputBits || 0);
+                jsTick = msg.tick;
+            } else if (jsTick !== null && msg.tick !== jsTick) {
+                // Lost lockstep with the server; wait for the next full state/reset.
+                jsState = null;
+                jsTick = null;
+            }
+        }
+    }
+
+    function stepJs(bits) {
+        if (!jsGame || !jsState || !jsGs) return;
+        const input = {
+            left: (bits & 1) !== 0,
+            right: (bits & 2) !== 0,
+            up: (bits & 4) !== 0,
+            down: (bits & 8) !== 0,
+            action: (bits & 16) !== 0,
+            action2: (bits & 32) !== 0,
+        };
+        try {
+            jsState = jsGame.step(
+                jsState,
+                [input],
+                null,
+                30,
+                jsGs,
+                1,
+                false,
+                undefined,
+            );
+        } catch (err) {
+            console.warn("JS overlay step failed", err);
+            jsState = null;
+            jsTick = null;
+        }
+    }
+
+    async function loadJsEngine() {
+        const [safeTrigSrc, box2dSrc, alphaSrc, mapText] = await Promise.all([
+            fetch("/js/SafeTrig.js").then(function (r) {
+                if (!r.ok) throw new Error("SafeTrig fetch failed");
+                return r.text();
+            }),
+            fetch("/js/Box2DModuleGJMod.js").then(function (r) {
+                if (!r.ok) throw new Error("Box2D fetch failed");
+                return r.text();
+            }),
+            fetch("/js/alpha2.test.js").then(function (r) {
+                if (!r.ok) throw new Error("alpha2 fetch failed");
+                return r.text();
+            }),
+            fetch("/map.json").then(function (r) {
+                if (!r.ok) throw new Error("map fetch failed");
+                return r.text();
+            }),
+        ]);
+        const SafeTrig = new Function(safeTrigSrc + "\nreturn SafeTrig;")();
+        let Box2D = null;
+        new Function("define", "SafeTrig", box2dSrc)(function (fn) {
+            Box2D = fn();
+        }, SafeTrig);
+
+        const marker = '            I["panAmount"] = 0.8;';
+        const idx = alphaSrc.indexOf(marker);
+        if (idx < 0) throw new Error("engine marker not found");
+        let head = alphaSrc.slice(0, idx);
+        const needle = "        var rt = RT;";
+        if (!head.includes(needle))
+            throw new Error("engine rt marker not found");
+        head = head.replace(
+            needle,
+            needle + "\n        function GameState() {}",
+        );
+        const tail =
+            "\n            __scope.__GameState = GameState;\n        }\n    },\n);";
+        const scope = {};
+        const I = { shakeAmount: 0.012 };
+        const documentProxy = new Proxy(
+            {},
+            {
+                get: function () {
+                    return new Proxy(
+                        {},
+                        {
+                            get: function () {
+                                return function () {
+                                    return {};
+                                };
+                            },
+                        },
+                    );
+                },
+            },
+        );
+        const locationStub = { hostname: "bonk.io", href: "https://bonk.io/" };
+        const socketStub = function () {};
+        const peerStub = { peerjs: { Peer: function () {} } };
+        const requirejs = function (deps, cb) {
+            cb(socketStub, peerStub, Box2D);
+        };
+        const fn = new Function(
+            "console",
+            "document",
+            "location",
+            "I",
+            "window",
+            "globalThis",
+            "requirejs",
+            "__scope",
+            head + tail,
+        );
+        fn(
+            console,
+            documentProxy,
+            locationStub,
+            I,
+            scope,
+            scope,
+            requirejs,
+            scope,
+        );
+        if (typeof scope.__GameState !== "function") {
+            throw new Error("GameState was not created");
+        }
+        return { GameState: scope.__GameState, map: JSON.parse(mapText) };
+    }
+
+    loadJsEngine()
+        .then(function (engine) {
+            jsEngine = engine;
+            jsGame = new engine.GameState();
+            const queued = jsQueue;
+            jsQueue = [];
+            for (const msg of queued) applyJsMessage(msg);
+            render();
+        })
+        .catch(function (err) {
+            console.warn("JS reference overlay unavailable:", err);
+        });
+
     function connect() {
         const proto = location.protocol === "https:" ? "wss://" : "ws://";
         ws = new WebSocket(proto + location.host + "/ws");
         ws.onopen = function () {
             connected = true;
+            jsQueue = [];
             updateToolbar();
             sendInput();
         };
@@ -101,6 +269,7 @@
             if (msg.bodies) stateData.bodies = msg.bodies;
             if (msg.discs) stateData.discs = msg.discs;
             if (msg.projectiles) stateData.projectiles = msg.projectiles;
+            applyJsMessage(msg);
             updateToolbar();
             render();
         };
@@ -318,6 +487,85 @@
             ctx.fillStyle = p[2] === 2 ? "#fca5a5" : "#93c5fd";
             ctx.fill();
         }
+
+        drawJsOverlay();
+    }
+
+    function drawJsOverlay() {
+        if (
+            !jsState ||
+            !mapData ||
+            !jsState.physics ||
+            !Array.isArray(jsState.physics.bodies)
+        ) {
+            return;
+        }
+        const mapBodies = Array.isArray(mapData.bodies) ? mapData.bodies : [];
+        const fixtures = Array.isArray(mapData.fixtures)
+            ? mapData.fixtures
+            : [];
+        const shapes = Array.isArray(mapData.shapes) ? mapData.shapes : [];
+        let ball = null;
+        for (let i = 0; i < mapBodies.length; i++) {
+            const meta = mapBodies[i];
+            const name = (meta && meta.s && meta.s.n) || "";
+            if (!/deathball|ball/i.test(name)) continue;
+            let radius = 1.0;
+            let color = "#f97316";
+            let center = [0, 0];
+            const fx = Array.isArray(meta.fx) ? meta.fx : [];
+            if (fx.length > 0) {
+                const fixture = fixtures[fx[0]];
+                if (fixture) {
+                    color = fixtureColor(fixture.f);
+                    const shape = shapes[fixture.sh];
+                    if (
+                        shape &&
+                        shape.type === "ci" &&
+                        typeof shape.r === "number"
+                    ) {
+                        radius = shape.r;
+                        center = shape.c || [0, 0];
+                    }
+                }
+            }
+            ball = { index: i, radius: radius, color: color, center: center };
+            break;
+        }
+
+        ctx.globalAlpha = 0.5;
+        const discs = Array.isArray(jsState.discs) ? jsState.discs : [];
+        for (let i = 0; i < discs.length; i++) {
+            const d = discs[i];
+            if (!d || typeof d.x !== "number" || typeof d.y !== "number")
+                continue;
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, 1.0, 0, Math.PI * 2);
+            ctx.fillStyle =
+                d.team === 2 ? "#ef4444" : d.team === 3 ? "#3b82f6" : "#22c55e";
+            ctx.fill();
+        }
+        if (ball) {
+            const body = jsState.physics.bodies[ball.index];
+            if (body && body.p) {
+                const p = Array.isArray(body.p) ? body.p : [body.p.x, body.p.y];
+                ctx.save();
+                ctx.translate(p[0], p[1]);
+                ctx.rotate(typeof body.a === "number" ? body.a : 0);
+                ctx.beginPath();
+                ctx.arc(
+                    ball.center[0],
+                    ball.center[1],
+                    ball.radius,
+                    0,
+                    Math.PI * 2,
+                );
+                ctx.fillStyle = ball.color;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        ctx.globalAlpha = 1;
     }
 
     updateToolbar();

@@ -45,11 +45,15 @@ fn find_default_map() -> Option<PathBuf> {
 
 fn make_initial(map: &MapFile) -> (Value, Value, Value) {
     let gs = json!({
-        "mo": "sp",
-        "tea": false,
-        "bal": [],
+        "map": "",
         "gt": 2,
         "wl": 999,
+        "q": false,
+        "tl": false,
+        "tea": false,
+        "ga": "b",
+        "mo": "sp",
+        "bal": [],
         "maps": [1],
     });
     let admin = json!({});
@@ -169,13 +173,14 @@ impl Shared {
         })
     }
 
-    fn message(&self, kind: &str, include_map: bool) -> String {
+    fn message(&self, kind: &str, include_map: bool, include_full: bool) -> String {
         let compact = self.compact_state();
         let mut msg = Map::new();
         msg.insert("type".into(), Value::from(kind));
         msg.insert("tick".into(), Value::from(self.tick));
         msg.insert("tps".into(), Value::from(self.tps));
         msg.insert("paused".into(), Value::from(self.paused));
+        msg.insert("inputBits".into(), Value::from(self.input_bits));
         if let Value::Object(m) = compact {
             for (k, v) in m {
                 msg.insert(k, v);
@@ -183,30 +188,35 @@ impl Shared {
         }
         if include_map {
             msg.insert("map".into(), self.map_view.clone());
+            msg.insert("gs".into(), self.gs.clone());
+        }
+        if include_full {
+            msg.insert("fullState".into(), self.sim.to_value());
         }
         Value::Object(msg).to_string()
     }
 
     fn broadcast_state(&mut self) {
-        let text = self.message("state", false);
+        let text = self.message("state", false, false);
         self.clients.retain(|c| c.tx.send(text.clone()).is_ok());
     }
 
     fn broadcast_control(&mut self) {
-        let text = self.message("control", false);
+        let text = self.message("control", false, false);
         self.clients.retain(|c| c.tx.send(text.clone()).is_ok());
     }
 
     fn reset(&mut self) {
         self.sim = Simulation::new(&self.initial, &self.map, &self.gs, &self.admin);
         self.tick = 0;
-        self.broadcast_state();
+        let text = self.message("state", false, true);
+        self.clients.retain(|c| c.tx.send(text.clone()).is_ok());
     }
 
     fn add_client(&mut self, tx: Sender<String>) -> u64 {
         let id = self.next_client_id;
         self.next_client_id += 1;
-        let hello = self.message("hello", true);
+        let hello = self.message("hello", true, true);
         let _ = tx.send(hello);
         self.clients.push(Client { id, tx });
         id
@@ -296,7 +306,37 @@ fn read_http_request(stream: &mut TcpStream) -> Option<HttpRequest> {
     })
 }
 
-fn serve_static(mut stream: TcpStream, req: &HttpRequest) {
+struct ServerAssets {
+    safe_trig: Vec<u8>,
+    box2d: Vec<u8>,
+    alpha2: Vec<u8>,
+    map_raw: Vec<u8>,
+}
+
+impl ServerAssets {
+    fn load(map_path: &std::path::Path) -> Self {
+        fn read_candidates(paths: &[&str]) -> Vec<u8> {
+            for p in paths {
+                if let Ok(bytes) = std::fs::read(p) {
+                    return bytes;
+                }
+            }
+            eprintln!("warning: could not load reference asset (tried {paths:?})");
+            Vec::new()
+        }
+        Self {
+            safe_trig: read_candidates(&["work/ref/SafeTrig.js"]),
+            box2d: read_candidates(&["work/ref/Box2DModuleGJMod.js"]),
+            alpha2: read_candidates(&[
+                "../better-bonk-client/builds/alpha2.test.js",
+                "better-bonk-client/builds/alpha2.test.js",
+            ]),
+            map_raw: std::fs::read(map_path).unwrap_or_default(),
+        }
+    }
+}
+
+fn serve_static(mut stream: TcpStream, req: &HttpRequest, assets: &ServerAssets) {
     if req.method != "GET" && req.method != "HEAD" {
         let _ = stream.write_all(
             b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
@@ -316,6 +356,19 @@ fn serve_static(mut stream: TcpStream, req: &HttpRequest) {
             "text/css; charset=utf-8",
             include_bytes!("../../web/style.css").as_slice(),
         ),
+        "/map.json" => ("application/json", assets.map_raw.as_slice()),
+        "/js/SafeTrig.js" => (
+            "application/javascript; charset=utf-8",
+            assets.safe_trig.as_slice(),
+        ),
+        "/js/Box2DModuleGJMod.js" => (
+            "application/javascript; charset=utf-8",
+            assets.box2d.as_slice(),
+        ),
+        "/js/alpha2.test.js" => (
+            "application/javascript; charset=utf-8",
+            assets.alpha2.as_slice(),
+        ),
         "/favicon.ico" => {
             let _ = stream.write_all(
                 b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
@@ -329,6 +382,11 @@ fn serve_static(mut stream: TcpStream, req: &HttpRequest) {
             return;
         }
     };
+    if body.is_empty() {
+        let _ = stream
+            .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        return;
+    }
     let header = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
         body.len()
@@ -571,7 +629,7 @@ fn handle_ws(stream: TcpStream, shared: Arc<Mutex<Shared>>) {
     let _ = writer.join();
 }
 
-fn handle_connection(mut stream: TcpStream, shared: Arc<Mutex<Shared>>) {
+fn handle_connection(mut stream: TcpStream, shared: Arc<Mutex<Shared>>, assets: Arc<ServerAssets>) {
     let Some(req) = read_http_request(&mut stream) else {
         return;
     };
@@ -595,7 +653,7 @@ fn handle_connection(mut stream: TcpStream, shared: Arc<Mutex<Shared>>) {
         let _ = stream.flush();
         handle_ws(stream, shared);
     } else {
-        serve_static(stream, &req);
+        serve_static(stream, &req, &assets);
     }
 }
 
@@ -652,6 +710,7 @@ fn main() {
         }
     };
     let map = Arc::new(MapFile::load(&map_path).expect("load map"));
+    let assets = Arc::new(ServerAssets::load(&map_path));
     let (initial, gs, admin) = make_initial(&map);
     let shared = Arc::new(Mutex::new(Shared::new(
         map,
@@ -713,7 +772,8 @@ fn main() {
             Ok(stream) => {
                 let _ = stream.set_nodelay(true);
                 let shared = shared.clone();
-                thread::spawn(move || handle_connection(stream, shared));
+                let assets = assets.clone();
+                thread::spawn(move || handle_connection(stream, shared, assets));
             }
             Err(e) => eprintln!("accept error: {e}"),
         }

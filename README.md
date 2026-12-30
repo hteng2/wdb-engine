@@ -62,6 +62,9 @@ player. The browser talks to the engine over `/ws` (WebSocket):
 - **F** action 1, **D** action 2
 - Toolbar: ticks/sec, pause/continue, step forward, reset state
 
+The page also runs the JS reference engine in lockstep with the Rust engine and
+overlays its player and Deathball at 50% opacity for visual parity checks.
+
 Starts at 30 ticks/sec.
 
 ```sh
