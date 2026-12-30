@@ -116,7 +116,10 @@ cargo bench --offline --bench replay_bench -- \
 cargo bench --offline --bench replay_throughput -- --engine all --iters 10
 cargo bench --offline --bench replay_throughput -- --engine v2 --iters 10
 
-# full state round-trip: state Value -> translation -> ticks -> output Value
+# full state round-trip: JS-style state Value -> translation -> ticks -> native final state
+cargo bench --offline --bench state_roundtrip -- --engine all --iters 10
+
+# optional Value serialization: final state or every tick
 cargo bench --offline --bench state_roundtrip -- --engine all --output final --iters 5
 cargo bench --offline --bench state_roundtrip -- --engine all --output each --iters 5
 

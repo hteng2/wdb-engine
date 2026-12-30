@@ -27,6 +27,7 @@ const DEFAULT_ITERS: usize = 10;
 enum OutputMode {
     Each,
     Final,
+    Native,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -208,8 +209,14 @@ fn run_exact(replay: &ReplayData, map: &MapFile, admin: &Value, output: OutputMo
             black_box(sim.to_value());
         }
     }
-    if output == OutputMode::Final {
-        black_box(sim.to_value());
+    match output {
+        OutputMode::Each => {}
+        OutputMode::Final => {
+            black_box(sim.to_value());
+        }
+        OutputMode::Native => {
+            black_box(sim.state());
+        }
     }
     start.elapsed()
 }
@@ -223,8 +230,14 @@ fn run_fast(replay: &ReplayData, map: &MapFile, admin: &Value, output: OutputMod
             black_box(sim.to_value());
         }
     }
-    if output == OutputMode::Final {
-        black_box(sim.to_value());
+    match output {
+        OutputMode::Each => {}
+        OutputMode::Final => {
+            black_box(sim.to_value());
+        }
+        OutputMode::Native => {
+            black_box(sim.state());
+        }
     }
     start.elapsed()
 }
@@ -238,8 +251,14 @@ fn run_v2(replay: &ReplayData, map: &MapFile, admin: &Value, output: OutputMode)
             black_box(sim.to_value());
         }
     }
-    if output == OutputMode::Final {
-        black_box(sim.to_value());
+    match output {
+        OutputMode::Each => {}
+        OutputMode::Final => {
+            black_box(sim.to_value());
+        }
+        OutputMode::Native => {
+            black_box(sim.state());
+        }
     }
     start.elapsed()
 }
@@ -310,12 +329,13 @@ fn usage() {
     println!(
         "Usage:\n\
          \x20 state_roundtrip [--replays DIR] [--map FILE.json] [--iters N]\n\
-         \x20                 [--engine exact|fast|v2|all] [--output each|final]\n\
+         \x20                 [--engine exact|fast|v2|all] [--output native|each|final]\n\
          \n\
-         Measures state Value translation -> ticks -> state Value output throughput,\n\
-         grouped by team size. With --output each (default), every tick's output\n\
-         state Value is materialized; with --output final, only the final state is.\n\
-         Default: replays/, WDB map, {DEFAULT_ITERS} iterations, all engines, output each."
+         Measures state Value translation -> ticks -> final state throughput,\n\
+         grouped by team size. With --output native (default), output is the\n\
+         engine's native final state; with --output final, the final state is\n\
+         serialized back to a Value; with --output each, every tick is serialized.\n\
+         Default: replays/, WDB map, {DEFAULT_ITERS} iterations, all engines, native."
     );
 }
 
@@ -325,7 +345,7 @@ fn main() {
     let mut map_path: Option<PathBuf> = None;
     let mut iters = DEFAULT_ITERS;
     let mut engine = EngineChoice::All;
-    let mut output = OutputMode::Each;
+    let mut output = OutputMode::Native;
     let mut i = 0;
     while i < args.len() {
         let arg = args[i].as_str();
@@ -375,8 +395,9 @@ fn main() {
             "--output" => match take_value(&mut i).as_deref() {
                 Some("each") => output = OutputMode::Each,
                 Some("final") => output = OutputMode::Final,
+                Some("native") => output = OutputMode::Native,
                 _ => {
-                    eprintln!("invalid --output value (expected each|final)");
+                    eprintln!("invalid --output value (expected native|each|final)");
                     std::process::exit(2);
                 }
             },
@@ -457,8 +478,9 @@ fn main() {
     }
 
     let output_label = match output {
-        OutputMode::Each => "each tick",
-        OutputMode::Final => "final state",
+        OutputMode::Each => "each tick (Value)",
+        OutputMode::Final => "final state (Value)",
+        OutputMode::Native => "native final state",
     };
     println!("replays: {}", replays_dir.display());
     println!("map: {}", map_path.display());
