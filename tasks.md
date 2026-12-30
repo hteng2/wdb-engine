@@ -84,8 +84,18 @@ each task; report benchmarked performance every 5th task.
 - [x] **9. Optimize broadphase maintenance/query paths (first pass).** - `find_new_contacts` now processes query results immediately in order,
       removing the intermediate pair buffer and second pass. - `find_new_contacts` relative share 5.39% → 4.16%; overall instructions
       neutral (8.260B → 8.266B), cycles noisy. - Parity: full `cargo test` + JS long-parity pass. - Remaining: `synchronize_body` ~4.2% and find-new pair filtering.
-- [ ] **10. Optimize fixed-map contact detection.** `detect_contacts` 5.94%;
-      reduce per-tick map-fixed layout validation and option/pair processing.
+- [x] **10. Optimize broadphase queries / fixed-map contact detection.**
+    - Replaced per-query `Vec` stack push/pop with a capacity-checked raw stack
+      buffer in `DynamicTree::query` (same traversal order, no bounds/capacity
+      checks in the hot DFS loop).
+    - Combined the map-body layout scan and arrow-presence scan in
+      `detect_contacts` into one pass.
+    - 20-iteration stat run: instructions 15.629B → 15.350B (**−1.8%**); cycles
+      5.2295B → 5.1835B (**−0.9%**). `detect_contacts` 6.03% → 5.22%;
+      `find_new_contacts` 4.31% → 3.86%.
+    - Parity: full `cargo test` + `work/check_replays.sh` (all 21 replays match).
+    - Milestone (task 10) exact throughput, 5 iters, pinned CPU 0: 1v1 281,879;
+      1v2 239,490; 2v2 211,271; 2v3 181,027; 3v3 136,386 ticks/s.
 - [ ] **11. Remaining game-state/world integration.** `step_typed` 11.32% +
       `step_with_begin` closure 3.05% (~14.4%); split per-tick setup, joint
       setup, post-solve work, and state readback/writeback.
@@ -107,17 +117,17 @@ each task; report benchmarked performance every 5th task.
 - [ ] **17. Optimize island building.** `build_islands_into` ~2.3%; reduce
       adjacency/vector-push overhead while preserving expansion order.
 
-## Latest profile snapshot (after task 6)
+## Latest profile snapshot (after task 10)
 
-- 20-iteration stat run: 5.2295B cycles, 15.629B instructions (was 5.5697B /
-  15.688B before task 6); cycles fluctuate, prefer instructions and relative
+- 20-iteration stat run: 5.1835B cycles, 15.350B instructions (task 6 baseline:
+  5.2295B / 15.629B); cycles fluctuate, prefer instructions and relative
   symbol shares.
-- Top symbols: `step_typed` 11.57%, `solve_contact_position` 6.51%,
-  `insert_leaf::<false,true>` 6.10%, `detect_contacts` 6.03%,
-  `rebuild` 5.25%, `find_new_contacts` 4.31%, `solve_joint_position` 4.30%,
-  `compute_toi_pair` 4.22%, `synchronize_body` 3.97%, `__sincos_fma` 3.52%,
-  `step_with_begin` closure 3.27%, `distance_gjk` 2.83%, `memmove` 2.32%,
-  `build_islands_into` 2.29%, `solve_contact_velocity` 1.76%
+- Top symbols: `step_typed` 11.76%, `solve_contact_position` 6.31%,
+  `insert_leaf::<false,true>` 6.25%, `rebuild` 5.27%, `detect_contacts` 5.22%,
+  `solve_joint_position` 4.65%, `synchronize_body` 4.34%, `compute_toi_pair`
+  4.32%, `__sincos_fma` 3.87%, `find_new_contacts` 3.86%, `step_with_begin`
+  closure 3.20%, `distance_gjk` 2.81%, `build_islands_into` 2.40%, `memmove`
+  2.33%, `solve_contact_velocity` 1.98%
 
 ## Validation checklist per task
 

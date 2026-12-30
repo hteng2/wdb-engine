@@ -1749,21 +1749,38 @@ impl DynamicTree {
         if root == NONE {
             return;
         }
-        self.query_stack.clear();
-        self.query_stack.push(root);
-        while let Some(node) = self.query_stack.pop() {
-            if self.nodes[node].aabb.overlap(aabb) {
-                if self.nodes[node].child1 == NONE {
-                    let u = self.nodes[node].user;
-                    if u != NONE {
-                        f(u);
+        // A tree traversal visits each node at most once, so `nodes.len()` is a
+        // safe upper bound for the explicit DFS stack. Writing through a raw
+        // pointer here avoids repeated Vec push/pop bounds and capacity checks
+        // on this hot path.
+        let needed = self.nodes.len();
+        if self.query_stack.capacity() < needed {
+            self.query_stack.reserve(needed);
+        }
+        unsafe {
+            let stack = self.query_stack.as_mut_ptr();
+            let mut len = 1usize;
+            *stack = root;
+            while len != 0 {
+                len -= 1;
+                let node = *stack.add(len);
+                let n = self.nodes.get_unchecked(node);
+                if n.aabb.overlap(aabb) {
+                    if n.child1 == NONE {
+                        let u = n.user;
+                        if u != NONE {
+                            f(u);
+                        }
+                    } else {
+                        *stack.add(len) = n.child1;
+                        len += 1;
+                        *stack.add(len) = n.child2;
+                        len += 1;
                     }
-                } else {
-                    self.query_stack.push(self.nodes[node].child1);
-                    self.query_stack.push(self.nodes[node].child2);
                 }
             }
         }
+        self.query_stack.clear();
     }
 }
 

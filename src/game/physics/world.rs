@@ -1862,14 +1862,36 @@ impl World {
         }
         if let Some(fixed) = self.map_fixed.take() {
             let mut handled = false;
-            if let Some((body_start, body_count)) = self.map_layout() {
+            // Find the contiguous map-body block and arrow presence in one pass.
+            let mut body_start_opt = None;
+            let mut body_count = 0usize;
+            let mut has_arrows = false;
+            let mut map_gap = false;
+            for (bi, b) in self.bodies.iter().enumerate() {
+                if b.is_arrow {
+                    has_arrows = true;
+                }
+                let is_map = b.grapple_target && !b.is_disc && !b.is_arrow;
+                if is_map {
+                    match body_start_opt {
+                        None => {
+                            body_start_opt = Some(bi);
+                            body_count = 1;
+                        }
+                        Some(start) if !map_gap && bi == start + body_count => {
+                            body_count += 1;
+                        }
+                        Some(_) => map_gap = true,
+                    }
+                }
+            }
+            if let Some(body_start) = body_start_opt.filter(|_| !map_gap) {
                 let mut map_proxy_start = 0usize;
                 while map_proxy_start < broadphase.proxies.len()
                     && broadphase.proxies[map_proxy_start].0 < body_start
                 {
                     map_proxy_start += 1;
                 }
-                let has_arrows = self.bodies.iter().any(|b| b.is_arrow);
                 let map_proxy_end = map_proxy_start + fixed.proxy_count;
                 let mut layout_ok = !has_arrows && map_proxy_end == broadphase.proxies.len();
                 if layout_ok && !broadphase.flat {
