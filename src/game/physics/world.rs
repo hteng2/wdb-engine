@@ -879,6 +879,13 @@ impl World {
     fn ordered_joint_refs_into(&self, out: &mut Vec<JointRef>) {
         out.clear();
         out.extend_from_slice(&self.joint_order);
+        let total = self.distance_joints.len()
+            + self.revolute_joints.len()
+            + self.prismatic_joints.len()
+            + self.gear_joints.len();
+        if out.len() == total {
+            return;
+        }
         for i in 0..self.distance_joints.len() {
             let jr = JointRef::Distance(i);
             if !out.contains(&jr) {
@@ -922,7 +929,10 @@ impl World {
             }
         }
         Scratch::reset_adj(&mut scratch.joint_adj, n);
-        for (ji, &jr) in scratch.ordered_joints.iter().enumerate() {
+        // `solver_contacts` is already ordered newest-created first, matching
+        // Box2D's prepended body contact lists. Iterate joints newest-first so
+        // each body's adjacency list is directly in the same order.
+        for (ji, &jr) in scratch.ordered_joints.iter().enumerate().rev() {
             let (a, b) = self.joint_bodies(jr);
             if a < n {
                 scratch.joint_adj[a].push(ji);
@@ -932,12 +942,6 @@ impl World {
                     scratch.joint_adj[b].push(ji);
                 }
             }
-        }
-        // `solver_contacts` is already ordered newest-created first, matching
-        // Box2D's prepended body contact lists. Joints come from creation order,
-        // so reverse them to get the same newest-first traversal.
-        for v in scratch.joint_adj.iter_mut() {
-            v.reverse();
         }
 
         Scratch::reset_flags(&mut scratch.body_flag, n, false);
