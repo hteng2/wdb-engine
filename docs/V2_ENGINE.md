@@ -270,22 +270,21 @@ equality.
 2. **Map compiler + state model** (done): port `MapFile`/normalized physics
    into immutable `CompiledMap`; implement `V2State` and canonical JSON
    round-trip tests.
-3. **Physics core** (in progress): V2 now owns compiled map runtime, typed
-   state, and the ported tick pipeline driving the persistent world/contact
-   solver; next is replacing the shared physics core with V2-owned arena
-   storage and adding the phase-order trace harness.
-4. **Gameplay layer**: port discs/inputs/stamina/swings/arrows/cap zones/
-   deaths/rounds and reset semantics.
-5. **Full parity gate**: run all existing tests, all replays, and every input
-   log fixture with exact equality. Fix ordering/rounding divergences before
-   optimizing.
-6. **Public API + adapters**: add `V2Simulation` and compatibility wrappers;
-   keep the exact engine available as oracle.
-7. **Optimize with profile-driven changes**: add compiled map caches, arena
-   reuse, ordered broadphase, and scratch reuse one at a time, checking exact
-   differential parity after each change.
-8. **Switch consumers**: web server, benches, and examples can opt into V2
-   after parity is locked; keep a compatibility flag until confidence is high.
+3. **Physics core** (done): V2 owns its compiled map runtime, typed state,
+   tick pipeline, and independent physics core (geometry, broadphase,
+   narrowphase, contact table, islands, solver, TOI).
+4. **Gameplay layer** (done): inputs, stamina, swings, arrows, cap zones,
+   deaths, rounds, and reset construction are ported into V2.
+5. **Full parity gate** (done): all tests pass; all 21 replays match exact
+   bit-for-bit on every frame; `work/check_replays.sh` checks both generic and
+   V2 parity.
+6. **Public API + adapters** (done): `V2Simulation` mirrors the persistent
+   driver; `SimInput` is shared from `game::input`.
+7. **Optimize with profile-driven changes** (ongoing): V2 baseline matches exact
+   throughput; continue with bit-identical optimizations checked against the
+   parity gate after each change.
+8. **Switch consumers** (in progress): `replay_throughput` and `replay_bench`
+   support V2; web/examples can opt in next.
 
 ## Non-goals for V2
 

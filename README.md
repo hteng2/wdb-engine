@@ -13,21 +13,29 @@ src/
     ├── mod.rs
     ├── map.rs                map model (JSON + decoded maps)
     ├── codec.rs              database map codec (LZString/base64/binary)
+    ├── input.rs              shared input bitfield
     ├── physics/              rigid-body engine + map conversion
     │   ├── mod.rs            world API, solver driver, dynamic tree
     │   ├── world.rs          bodies/fixtures/joints/contacts/TOI
     │   ├── geometry.rs       shapes, clipping, GJK/TOI
     │   └── map_build.rs      map → Box2D world translation
-    └── simulation/           direct port of reference GameState
-        ├── mod.rs            state schema, inputs, dispatch
-        ├── init.rs           createNewState
-        ├── state.rs          typed SimState + JSON boundary conversion
-        ├── step_core.rs      typed per-tick simulation (no JSON in hot path)
-        ├── runtime.rs        persistent Simulation + round reset driver
-        ├── step.rs           shared runtime structs + serialized-state adapter
-        ├── rays.rs           ray helpers
-        ├── typed.rs          typed persistent map-only simulator (MapSim)
-        └── map_json.rs       map → reference JSON normalization helpers
+    ├── simulation/           direct port of reference GameState
+    │   ├── mod.rs            state schema, inputs, dispatch
+    │   ├── init.rs           createNewState
+    │   ├── state.rs          typed SimState + JSON boundary conversion
+    │   ├── step_core.rs      typed per-tick simulation (no JSON in hot path)
+    │   ├── runtime.rs        persistent Simulation + round reset driver
+    │   ├── step.rs           shared runtime structs + serialized-state adapter
+    │   ├── rays.rs           ray helpers
+    │   ├── typed.rs          typed persistent map-only simulator (MapSim)
+    │   └── map_json.rs       map → reference JSON normalization helpers
+    └── v2/                   bit-identical second-generation engine
+        ├── engine.rs         V2 tick driver + reset lifecycle
+        ├── wire/             canonical JSON state/template adapter
+        ├── state/            typed V2State + dense ids/arenas
+        ├── map/              compiled immutable map + runtime caches
+        ├── gameplay/         V2 step pipeline, init, rays, events
+        └── physics/          independent copy of physics core + scaffolding
 benches/
 ├── bonk_bench.rs             WDB simulation benchmark
 ├── fast_mismatch.rs          exact vs fast accuracy/throughput comparison
@@ -36,7 +44,8 @@ benches/
 tests/
 ├── physics.rs                physics engine integration tests
 ├── refcheck.rs               reference metric assertions
-└── simulation.rs             simulation parity / scenario tests
+├── simulation.rs             simulation parity / scenario tests
+└── v2.rs                     V2 differential tests against exact
 examples/
 └── long_parity.rs            checkpoint parity checker
 work/                         JS reference harnesses, checkpoints, map fixtures
@@ -102,8 +111,9 @@ Replay benchmarks read the replays in `replays/`:
 cargo bench --offline --bench replay_bench -- \
     --replay replays/bonkverse-replay-6-392871.json
 
-# throughput grouped by team size for the exact and fast engines
-cargo bench --offline --bench replay_throughput -- --iters 10
+# throughput grouped by team size for exact, fast, and V2
+cargo bench --offline --bench replay_throughput -- --engine all --iters 10
+cargo bench --offline --bench replay_throughput -- --engine v2 --iters 10
 
 # exact vs fast accuracy and throughput on synthetic rounds
 cargo bench --offline --bench fast_mismatch -- \
@@ -144,6 +154,10 @@ relative comparisons rather than absolute guarantees.
 - **Fast** (`FastSimulation`) trades small floating-point differences for
   speed (roughly 1.4–1.6× faster than exact on these replays) and is tuned for
   WDB teams/grapple; see `.agents/NOTES.md` for accuracy details and caveats.
+- **V2** (`V2Simulation`) is the independent second-generation engine with its
+  own compiled-map/runtime/state/physics modules. It is bit-identical to exact
+  on every replay frame; its baseline throughput currently matches exact, with
+  optimization work tracked separately in `.agents/optimization.md`.
 
 Throughput decreases with player count in every engine, and the JS reference
 is roughly 50–130× slower than the Rust engines on these short replay
@@ -157,8 +171,9 @@ Run the full test suite (unit, physics, simulation, reference parity):
 cargo test --offline
 ```
 
-Replay parity across all unique replays in `replays/` (exact engine vs the
-generic reference port, every frame, ignoring top-level `mm` map metadata):
+Replay parity across all unique replays in `replays/` (exact vs generic
+reference, plus exact vs V2 bit-identical every frame; generic ignores
+top-level `mm` map metadata):
 
 ```sh
 work/check_replays.sh

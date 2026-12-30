@@ -7,6 +7,8 @@ There are two equivalent drivers:
 
 - `Simulation` / `FastSimulation` — persistent typed driver, no JSON in the hot
   loop; use this for rollouts and benchmarks.
+- `V2Simulation` — persistent second-generation engine with its own compiled
+  map, runtime, state, and physics modules; bit-identical to `Simulation`.
 - `step_in_place_cached` — stateless JSON-state driver; use this when the
   caller already has a JSON state and wants to transform it one tick at a time.
 
@@ -35,6 +37,14 @@ fast_sim.to_value() -> Value
 fast_sim.state() -> &SimState
 fast_sim.has_new_death() -> bool
 fast_sim.restart()
+
+// Persistent V2 engine (bit-identical to exact)
+V2Simulation::new(initial: &Value, map: &MapFile, game_settings: &Value, admin: &Value) -> V2Simulation
+v2_sim.step(inputs: &[Option<SimInput>], map: &MapFile)
+v2_sim.to_value() -> Value
+v2_sim.state() -> &V2State
+v2_sim.has_new_death() -> bool
+v2_sim.restart()
 
 // Stateless JSON-state exact engine
 step_in_place_cached(

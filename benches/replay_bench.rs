@@ -8,14 +8,17 @@
 //! per-frame input bitmasks, then runs every frame through:
 //!   * the generic reference port (`step_in_place_cached`),
 //!   * the exact engine (`Simulation`),
-//!   * the fast engine (`FastSimulation`).
-//! It reports exact-vs-generic parity and fast-vs-exact position deviation.
+//!   * the fast engine (`FastSimulation`),
+//!   * the V2 engine (`V2Simulation`).
+//! It reports exact-vs-generic and exact-vs-v2 parity and fast-vs-exact
+//! position deviation.
 
 use bonk_game::game::codec::base64_decode;
 use bonk_game::game::map::MapFile;
 use bonk_game::game::simulation::{
     step_in_place_cached, FastSimulation, SimInput, Simulation, StepCache,
 };
+use bonk_game::game::v2::V2Simulation;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -336,6 +339,7 @@ fn main() {
     let admin = json!({});
     let mut exact = Simulation::new(&starting_state, &map, &game_settings, &admin);
     let mut fast = FastSimulation::new(&starting_state, &map, &game_settings, &admin);
+    let mut v2 = V2Simulation::new(&starting_state, &map, &game_settings, &admin);
     let mut generic = starting_state.clone();
     let mut generic_cache = StepCache::default();
 
@@ -369,6 +373,8 @@ fn main() {
     let mut first_dev_gt_10: Option<usize> = None;
     let mut fast_first_diff: Option<(usize, String)> = None;
     let mut fast_matching_frames = 0usize;
+    let mut v2_matching_frames = 0usize;
+    let mut v2_first_diff: Option<(usize, String)> = None;
     let mut exact_deaths = 0usize;
     let mut fast_deaths = 0usize;
     let mut exact_death_frames = Vec::new();
@@ -379,6 +385,7 @@ fn main() {
     let mut fast_last_rl = exact_last_rl;
     let mut exact_time = 0.0f64;
     let mut fast_time = 0.0f64;
+    let mut v2_time = 0.0f64;
     let mut exact_states = Vec::with_capacity(frames + 1);
     exact_states.push(starting_state.clone());
 
@@ -410,6 +417,10 @@ fn main() {
             fast_death_frames.push(frame + 1);
         }
         let fast_state = fast.to_value();
+        let t = Instant::now();
+        v2.step(input, &map);
+        v2_time += t.elapsed().as_secs_f64();
+        let v2_state = v2.to_value();
         let fast_rl = fast_state["rl"].as_i64().unwrap_or(0);
         if fast_rl < fast_last_rl {
             fast_resets += 1;
@@ -440,6 +451,14 @@ fn main() {
                     first_diff_ignoring_top_key(&generic, &exact_state, "mm").unwrap_or_default();
                 exact_first_diff_no_meta = Some((frame + 1, d));
             }
+        }
+
+        // V2 vs exact (must be bit-identical).
+        if v2_state == exact_state {
+            v2_matching_frames += 1;
+        } else if v2_first_diff.is_none() {
+            let d = first_diff(&v2_state, &exact_state, "$").unwrap_or_default();
+            v2_first_diff = Some((frame + 1, d));
         }
 
         // Fast vs exact.
@@ -475,6 +494,10 @@ fn main() {
     if let Some((f, d)) = &exact_first_diff_no_meta {
         println!("  first non-mm diff at frame {f}: {d}");
     }
+    println!("exact vs v2: {v2_matching_frames}/{frames} frames identical");
+    if let Some((f, d)) = &v2_first_diff {
+        println!("  first diff at frame {f}: {d}");
+    }
     println!("fast vs exact: {fast_matching_frames}/{frames} frames identical");
     if let Some((f, d)) = &fast_first_diff {
         println!("  first diff at frame {f}: {d}");
@@ -490,11 +513,13 @@ fn main() {
     println!("round resets: exact={exact_resets}, fast={fast_resets}");
     if exact_time > 0.0 {
         println!(
-            "step time: exact {:.1} us/tick ({:.0} ticks/s), fast {:.1} us/tick ({:.0} ticks/s)",
+            "step time: exact {:.1} us/tick ({:.0} ticks/s), fast {:.1} us/tick ({:.0} ticks/s), v2 {:.1} us/tick ({:.0} ticks/s)",
             exact_time / frames as f64 * 1e6,
             frames as f64 / exact_time,
             fast_time / frames as f64 * 1e6,
-            frames as f64 / fast_time
+            frames as f64 / fast_time,
+            v2_time / frames as f64 * 1e6,
+            frames as f64 / v2_time
         );
     }
 

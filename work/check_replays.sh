@@ -40,7 +40,8 @@ for f in "$replays_dir"/*.json; do
     fi
 
     line=$(printf '%s\n' "$out" | grep '^exact vs generic-reference (ignoring mm metadata):' | head -n 1 || true)
-    if [ -z "$line" ]; then
+    v2_line=$(printf '%s\n' "$out" | grep '^exact vs v2:' | head -n 1 || true)
+    if [ -z "$line" ] || [ -z "$v2_line" ]; then
         echo "FAIL $name: parity line missing"
         failed=$((failed + 1))
         continue
@@ -48,12 +49,16 @@ for f in "$replays_dir"/*.json; do
     counts=$(printf '%s\n' "$line" | sed -E 's/.*: ([0-9]+)\/([0-9]+) frames identical/\1 \2/')
     matched=${counts% *}
     total=${counts#* }
-    if [ "$matched" != "$total" ]; then
-        echo "FAIL $name: $matched/$total frames identical"
+    v2_counts=$(printf '%s\n' "$v2_line" | sed -E 's/.*: ([0-9]+)\/([0-9]+) frames identical/\1 \2/')
+    v2_matched=${v2_counts% *}
+    v2_total=${v2_counts#* }
+    if [ "$matched" != "$total" ] || [ "$v2_matched" != "$v2_total" ]; then
+        echo "FAIL $name: exact-vs-generic $matched/$total, exact-vs-v2 $v2_matched/$v2_total frames identical"
         printf '%s\n' "$out" | grep '^  first non-mm diff' || true
+        printf '%s\n' "$out" | grep '^  first diff' || true
         failed=$((failed + 1))
     else
-        echo "ok   $name: $matched/$total frames identical"
+        echo "ok   $name: generic $matched/$total, v2 $v2_matched/$v2_total frames identical"
     fi
 done
 
