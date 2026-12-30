@@ -1,0 +1,2172 @@
+{
+  "playerArray": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+      "peerID": "13u8l79wo1lo0000",
+      "userName": "New Player",
+      "guest": true,
+      "team": 2,
+      "level": 0,
+      "ready": false,
+      "tabbed": false,
+      "avatar": {
+        "layers": [],
+        "bc": 4492031
+      },
+      "ping": 31
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+      "userName": "aliadabest",
+      "guest": false,
+      "level": 114,
+      "ready": false,
+      "team": 2,
+      "avatar": {
+        "layers": [
+          {
+            "id": 7,
+            "scale": 0.25,
+            "angle": 0,
+            "x": 2.7755575615628914e-17,
+            "y": 0,
+            "flipX": false,
+            "flipY": false,
+            "color": 0
+          },
+          {
+            "id": 7,
+            "scale": 0.25999999046325684,
+            "angle": 0,
+            "x": -0.699999988079071,
+            "y": 0,
+            "flipX": false,
+            "flipY": false,
+            "color": 15483002
+          },
+          {
+            "id": 7,
+            "scale": 0.25,
+            "angle": 0,
+            "x": -1.100000023841858,
+            "y": 0,
+            "flipX": false,
+            "flipY": false,
+            "color": 16448250
+          },
+          {
+            "id": 7,
+            "scale": 0.23000000417232513,
+            "angle": 0,
+            "x": -1.399999976158142,
+            "y": 0,
+            "flipX": false,
+            "flipY": false,
+            "color": 8916559
+          },
+          {
+            "id": 66,
+            "scale": 1.0399999618530273,
+            "angle": 21,
+            "x": -2.2571427822113037,
+            "y": -21.328571319580078,
+            "flipX": false,
+            "flipY": false,
+            "color": 6034571
+          },
+          {
+            "id": 13,
+            "scale": 1.2000000476837158,
+            "angle": 0,
+            "x": 0,
+            "y": 0,
+            "flipX": false,
+            "flipY": false,
+            "color": 4854924
+          }
+        ],
+        "bc": 0
+      },
+      "ping": 31,
+      "tabbed": false
+    },
+    null,
+    {
+      "userName": "tmk",
+      "guest": true,
+      "level": 0,
+      "ready": false,
+      "team": 3,
+      "avatar": {
+        "layers": [],
+        "bc": 7697781
+      },
+      "ping": 239,
+      "tabbed": false
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+      "userName": "New Player2",
+      "guest": true,
+      "level": 0,
+      "ready": false,
+      "team": 3,
+      "avatar": {
+        "layers": [],
+        "bc": 4492031
+      },
+      "ping": 1464,
+      "tabbed": true
+    },
+    null,
+    null,
+    null,
+    null,
+    {
+      "userName": "sxullishere",
+      "guest": false,
+      "level": 33,
+      "ready": false,
+      "team": 3,
+      "avatar": {
+        "layers": [
+          {
+            "id": 27,
+            "scale": 0.02367696538567543,
+            "angle": 180.68167114257812,
+            "x": 8.73823356628418,
+            "y": -2.635896921157837,
+            "flipX": false,
+            "flipY": false,
+            "color": 0
+          },
+          {
+            "id": 57,
+            "scale": 3.125126838684082,
+            "angle": 306.1820373535156,
+            "x": 159.54637145996094,
+            "y": -73.3050308227539,
+            "flipX": false,
+            "flipY": false,
+            "color": 16777215
+          },
+          {
+            "id": 8,
+            "scale": 0.06653394550085068,
+            "angle": 88.53852844238281,
+            "x": 12.752769470214844,
+            "y": -0.28979820013046265,
+            "flipX": false,
+            "flipY": false,
+            "color": 0
+          },
+          {
+            "id": 66,
+            "scale": 0.5794570446014404,
+            "angle": 308.46978759765625,
+            "x": 9.040184020996094,
+            "y": -38.08922576904297,
+            "flipX": false,
+            "flipY": true,
+            "color": 0
+          },
+          {
+            "id": 69,
+            "scale": 0.11792728304862976,
+            "angle": 5.6506829261779785,
+            "x": 7.653824806213379,
+            "y": 7.770053386688232,
+            "flipX": false,
+            "flipY": false,
+            "color": 0
+          },
+          {
+            "id": 35,
+            "scale": 0.13563890755176544,
+            "angle": 14.17894172668457,
+            "x": 12.24494457244873,
+            "y": 9.454182624816895,
+            "flipX": false,
+            "flipY": false,
+            "color": 0
+          },
+          {
+            "id": 69,
+            "scale": 0.06339114904403687,
+            "angle": -6.206819534301758,
+            "x": 9.103498458862305,
+            "y": 10.33718490600586,
+            "flipX": false,
+            "flipY": false,
+            "color": 0
+          },
+          {
+            "id": 79,
+            "scale": 0.31992441415786743,
+            "angle": 227.13583374023438,
+            "x": 16.621028900146484,
+            "y": 12.64686107635498,
+            "flipX": false,
+            "flipY": false,
+            "color": 16777215
+          },
+          {
+            "id": 66,
+            "scale": 0.3773886561393738,
+            "angle": 83.46582794189453,
+            "x": -3.0620954036712646,
+            "y": 5.272581100463867,
+            "flipX": false,
+            "flipY": false,
+            "color": 0
+          },
+          {
+            "id": 112,
+            "scale": 0.11111299693584442,
+            "angle": 342.3564758300781,
+            "x": 6.432558536529541,
+            "y": -5.975255966186523,
+            "flipX": false,
+            "flipY": true,
+            "color": 0
+          },
+          {
+            "id": 54,
+            "scale": 0.10609167814254761,
+            "angle": 89.64359283447266,
+            "x": 8.555403709411621,
+            "y": -2.157778739929199,
+            "flipX": false,
+            "flipY": false,
+            "color": 0
+          },
+          {
+            "id": 112,
+            "scale": 0.08315599709749222,
+            "angle": 272.1381530761719,
+            "x": 8.971817016601562,
+            "y": -3.7098653316497803,
+            "flipX": false,
+            "flipY": false,
+            "color": 0
+          },
+          {
+            "id": 38,
+            "scale": 0.3004056513309479,
+            "angle": 293.1436462402344,
+            "x": 9.887358665466309,
+            "y": 10.465015411376953,
+            "flipX": false,
+            "flipY": false,
+            "color": 0
+          },
+          {
+            "id": 27,
+            "scale": 0.06726832687854767,
+            "angle": 175.7952117919922,
+            "x": 14.421324729919434,
+            "y": 5.847370624542236,
+            "flipX": false,
+            "flipY": false,
+            "color": 0
+          },
+          {
+            "id": 27,
+            "scale": 0.06555470824241638,
+            "angle": 178.06060791015625,
+            "x": 8.721803665161133,
+            "y": -1.5597385168075562,
+            "flipX": false,
+            "flipY": false,
+            "color": 0
+          },
+          {
+            "id": 24,
+            "scale": 1.6047097444534302,
+            "angle": 7.041165351867676,
+            "x": 16.023378372192383,
+            "y": 0.10306312143802643,
+            "flipX": false,
+            "flipY": false,
+            "color": 16777215
+          }
+        ],
+        "bc": 0
+      },
+      "ping": 108,
+      "tabbed": true
+    },
+    {
+      "userName": "duqi",
+      "guest": false,
+      "level": 16,
+      "ready": false,
+      "team": 2,
+      "avatar": {
+        "layers": [],
+        "bc": 257
+      },
+      "ping": 546
+    }
+  ],
+  "startingState": {
+    "ms": {
+      "re": false,
+      "nc": false,
+      "pq": 1,
+      "gd": 25,
+      "fl": false
+    },
+    "mm": {
+      "a": "New Player",
+      "n": "WDB (No Mapshake) (edit)",
+      "dbv": 2,
+      "dbid": 716916,
+      "authid": -1,
+      "date": "",
+      "rxid": 716916,
+      "rxn": "WDB (No Mapshake)",
+      "rxa": "Zilotron",
+      "rxdb": 2,
+      "cr": [
+        "Zilotron"
+      ],
+      "pub": false,
+      "mo": "sp",
+      "vu": 8254,
+      "vd": 1201
+    },
+    "discs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        "x": 55.39482054652563,
+        "y": 38.586972314382685,
+        "xv": -6.940517703905133,
+        "yv": 0.03975835984180576,
+        "a": 0,
+        "av": 0,
+        "a1a": 1000,
+        "team": 2,
+        "a1": false,
+        "a2": false,
+        "ni": false,
+        "sx": 56.666666666666664,
+        "sy": 38.541666666666664,
+        "sxv": 0,
+        "syv": 0,
+        "ds": 0,
+        "da": 270,
+        "lhid": -1,
+        "lht": 0,
+        "vt": 0
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        "x": 3.8045007016594328,
+        "y": 31.324715992195028,
+        "xv": 12.412866248913303,
+        "yv": 30.468033928691682,
+        "a": 0,
+        "av": 0,
+        "a1a": 943,
+        "team": 3,
+        "a1": false,
+        "a2": true,
+        "ni": false,
+        "sx": 4.166666666666667,
+        "sy": 38.541666666666664,
+        "sxv": 0,
+        "syv": 0,
+        "ds": 0,
+        "da": 270,
+        "lhid": -1,
+        "lht": 0,
+        "vt": 0,
+        "swing": {
+          "b": 6,
+          "p": [
+            -21.636468669771602,
+            18.749999999999996
+          ],
+          "l": 2.2374006335305694
+        }
+      }
+    ],
+    "capZones": [
+      {
+        "ty": 2,
+        "p": 0,
+        "l": 0.3,
+        "i": 38,
+        "o": -1,
+        "ot": -1,
+        "f": -1
+      },
+      {
+        "ty": 3,
+        "p": 0,
+        "l": 0.3,
+        "i": 39,
+        "o": -1,
+        "ot": -1,
+        "f": -1
+      }
+    ],
+    "seed": 26,
+    "ftu": -1,
+    "rc": 8,
+    "rl": 2155,
+    "sts": null,
+    "physics": {
+      "shapes": [
+        {
+          "type": "bx",
+          "w": 0.08333333333333333,
+          "h": 62.5,
+          "c": [
+            0,
+            0
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 0.08333333333333333,
+          "h": 62.5,
+          "c": [
+            30.416666666666668,
+            0
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 0.08333333333333333,
+          "h": 62.5,
+          "c": [
+            -30.416666666666668,
+            0
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 96.58333333333333,
+          "h": 1.6666666666666667,
+          "c": [
+            0,
+            -21.25
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 2.0833333333333335,
+          "h": 34.75,
+          "c": [
+            -29.583333333333332,
+            -11.166666666666666
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 2.0833333333333335,
+          "h": 34.75,
+          "c": [
+            29.583333333333332,
+            -11.166666666666666
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "ci",
+          "r": 1.0416666666666667,
+          "c": [
+            0,
+            0
+          ],
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 1.6666666666666667,
+          "h": 1.6666666666666667,
+          "c": [
+            0,
+            0
+          ],
+          "a": 0.7853981633974483,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 1.6666666666666667,
+          "h": 1.6666666666666667,
+          "c": [
+            0,
+            0
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 20.833333333333332,
+          "h": 0.4166666666666667,
+          "c": [
+            -40.016666666666666,
+            25.71666666666667
+          ],
+          "a": -0.6283185307179586,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 20.833333333333332,
+          "h": 0.4166666666666667,
+          "c": [
+            40.016666666666666,
+            25.71666666666667
+          ],
+          "a": 0.6283185307179586,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 99.91666666666667,
+          "h": 99.91666666666667,
+          "c": [
+            0,
+            0
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 1.6666666666666667,
+          "h": 0.25,
+          "c": [
+            -2.0833333333333335,
+            19.166666666666668
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 1.9583333333333333,
+          "h": 0.25,
+          "c": [
+            -2.0833333333333335,
+            19.833333333333332
+          ],
+          "a": -0.663225115757845,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 1.6666666666666667,
+          "h": 0.25,
+          "c": [
+            -2.0833333333333335,
+            20.416666666666668
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "po",
+          "v": [
+            [
+              -2.4166666666666665,
+              18.125
+            ],
+            [
+              -2.8125,
+              18.6875
+            ],
+            [
+              -2.520833333333333,
+              19.104166666666664
+            ],
+            [
+              -2.2708333333333335,
+              19.104166666666664
+            ],
+            [
+              -2.5416666666666665,
+              18.6875
+            ]
+          ],
+          "s": 0.25,
+          "a": 0,
+          "c": [
+            -0.4166666666666667,
+            16.333333333333332
+          ]
+        },
+        {
+          "type": "po",
+          "v": [
+            [
+              -1.7083333333333366,
+              18.116666666666674
+            ],
+            [
+              -1.3250000000000026,
+              18.650000000000006
+            ],
+            [
+              -1.6000000000000032,
+              19.041666666666675
+            ],
+            [
+              -1.8666666666666702,
+              19.041666666666675
+            ],
+            [
+              -1.608333333333336,
+              18.650000000000006
+            ]
+          ],
+          "s": 0.10000000000000014,
+          "a": 0,
+          "c": [
+            0.5,
+            14.708333333333334
+          ]
+        },
+        {
+          "type": "bx",
+          "w": 0.8333333333333334,
+          "h": 0.25,
+          "c": [
+            -0.6666666666666666,
+            20.125
+          ],
+          "a": 1.5707963267948966,
+          "sk": false
+        },
+        {
+          "type": "ci",
+          "r": 0.14583333333333334,
+          "c": [
+            -0.6666666666666666,
+            19.333333333333332
+          ],
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 1.5,
+          "h": 0.25,
+          "c": [
+            0,
+            19.791666666666668
+          ],
+          "a": 1.5707963267948966,
+          "sk": false
+        },
+        {
+          "type": "ci",
+          "r": 0.4166666666666667,
+          "c": [
+            0.9166666666666666,
+            20.125
+          ],
+          "sk": false
+        },
+        {
+          "type": "ci",
+          "r": 0.25,
+          "c": [
+            0.9166666666666666,
+            20.125
+          ],
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 1.6666666666666667,
+          "h": 0.16666666666666666,
+          "c": [
+            1.9124999999999999,
+            20.166666666666668
+          ],
+          "a": 0.37089128881266237,
+          "sk": false
+        },
+        {
+          "type": "ci",
+          "r": 0.08749999999999998,
+          "c": [
+            2.7083333333333335,
+            20.474999999999998
+          ],
+          "sk": false
+        },
+        {
+          "type": "po",
+          "v": [
+            [
+              2.704615968666667,
+              20.39476894566667
+            ],
+            [
+              3.6890961880000006,
+              20.609682122000002
+            ],
+            [
+              2.684710649666667,
+              20.556884825
+            ]
+          ],
+          "s": 0.28,
+          "a": 0.12217304763960307,
+          "c": [
+            1.9166666666666667,
+            14.75
+          ]
+        },
+        {
+          "type": "po",
+          "v": [
+            [
+              1.7048644850000003,
+              19.85920733333333
+            ],
+            [
+              1.7808071383333335,
+              20.03180012
+            ],
+            [
+              1.5322716983333335,
+              19.935149986666666
+            ]
+          ],
+          "s": 0.2,
+          "a": 0.37088246604879505,
+          "c": [
+            2.5833333333333335,
+            16.266666666666666
+          ]
+        },
+        {
+          "type": "po",
+          "v": [
+            [
+              2.121531151666667,
+              20.02170733333333
+            ],
+            [
+              2.197473805,
+              20.19430012
+            ],
+            [
+              1.948938365,
+              20.097649986666667
+            ]
+          ],
+          "s": 0.2,
+          "a": 0.37088246604879505,
+          "c": [
+            3,
+            16.429166666666667
+          ]
+        },
+        {
+          "type": "po",
+          "v": [
+            [
+              2.5381978183333334,
+              20.184207333333333
+            ],
+            [
+              2.6141404716666665,
+              20.35680012
+            ],
+            [
+              2.3656050316666666,
+              20.260149986666665
+            ]
+          ],
+          "s": 0.2,
+          "a": 0.37088246604879505,
+          "c": [
+            3.4166666666666665,
+            16.591666666666665
+          ]
+        },
+        {
+          "type": "po",
+          "v": [
+            [
+              2.982550531875,
+              20.354183264791665
+            ],
+            [
+              3.071806761875,
+              20.492947624791665
+            ],
+            [
+              2.843786171875,
+              20.443439494791665
+            ]
+          ],
+          "s": 0.175,
+          "a": 0.21380283336930525,
+          "c": [
+            3.25,
+            17.129166666666666
+          ]
+        },
+        {
+          "type": "po",
+          "v": [
+            [
+              3.39575759875,
+              20.451799941250002
+            ],
+            [
+              3.47226293875,
+              20.57074082125
+            ],
+            [
+              3.27681671875,
+              20.52830528125
+            ]
+          ],
+          "s": 0.15,
+          "a": 0.21380283336930525,
+          "c": [
+            3.625,
+            17.6875
+          ]
+        },
+        {
+          "type": "bx",
+          "w": 4.166666666666667,
+          "h": 1.6666666666666667,
+          "c": [
+            -29.166666666666668,
+            18.75
+          ],
+          "a": 0.3490658503988659,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 4.166666666666667,
+          "h": 1.6666666666666667,
+          "c": [
+            -1.8333333333333333,
+            18.75
+          ],
+          "a": -0.3490658503988659,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 31.25,
+          "h": 2.0833333333333335,
+          "c": [
+            -15.625,
+            19.791666666666668
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 31.25,
+          "h": 2.0833333333333335,
+          "c": [
+            15.416666666666666,
+            20.416666666666668
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 4.166666666666667,
+          "h": 1.6666666666666667,
+          "c": [
+            29.166666666666668,
+            18.75
+          ],
+          "a": -0.3490658503988659,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 4.166666666666667,
+          "h": 1.6666666666666667,
+          "c": [
+            1.8333333333333333,
+            18.75
+          ],
+          "a": 0.3490658503988659,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 31.25,
+          "h": 2.0833333333333335,
+          "c": [
+            15.625,
+            19.791666666666668
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 31.25,
+          "h": 2.0833333333333335,
+          "c": [
+            -15.416666666666666,
+            20.416666666666668
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 0.8333333333333334,
+          "h": 82.5,
+          "c": [
+            -49.166666666666664,
+            0
+          ],
+          "a": 0,
+          "sk": false
+        },
+        {
+          "type": "bx",
+          "w": 0.8333333333333334,
+          "h": 82.5,
+          "c": [
+            49.166666666666664,
+            0
+          ],
+          "a": 0,
+          "sk": false
+        }
+      ],
+      "fixtures": [
+        {
+          "sh": 0,
+          "n": "Center Barrier",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 16711422,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 1,
+          "n": "Red Barrier",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 16711422,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 2,
+          "n": "Blue Barrier",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 16711422,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 3,
+          "n": "Ceiling",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4079166,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 4,
+          "n": "Blue Wall",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4079166,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 5,
+          "n": "Red Wall",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4079166,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 6,
+          "n": "Main Ball",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 65793,
+          "d": true,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 7,
+          "n": "Diamond Spikes",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 65793,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 8,
+          "n": "Square Spikes",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 65793,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 9,
+          "n": "Blue Bouncer",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 5209260,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 10,
+          "n": "Red Bouncer",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 5209260,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 11,
+          "n": "Main Background",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 2302755,
+          "d": false,
+          "np": false,
+          "ng": true,
+          "ig": false
+        },
+        {
+          "sh": 12,
+          "n": "Z1",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 65793,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 13,
+          "n": "Z2",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 65793,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 14,
+          "n": "Z3",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 65793,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 15,
+          "n": "Horn1",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 7869971,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 16,
+          "n": "Horn2",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 7869971,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 17,
+          "n": "I1",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 65793,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 18,
+          "n": "I2",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 65793,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 19,
+          "n": "L",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 65793,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 20,
+          "n": "O1",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 65793,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 21,
+          "n": "O2",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4079166,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 22,
+          "n": "Tail1",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 7869971,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 23,
+          "n": "Tail2",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 7869971,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 24,
+          "n": "Tail3",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 7869971,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 25,
+          "n": "TailSpike1",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4262410,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 26,
+          "n": "TailSpike2",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4262410,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 27,
+          "n": "TailSpike3",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4262410,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 28,
+          "n": "TailSpike4",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4262410,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 29,
+          "n": "TailSpike5",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4262410,
+          "d": false,
+          "np": true,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 30,
+          "n": "Blue Goal Ramp",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4079166,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 31,
+          "n": "Blue Center Ramp",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4079166,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 32,
+          "n": "Blue Floor 1",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4079166,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 33,
+          "n": "Blue Floor 2",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4079166,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 34,
+          "n": "Red Goal Ramp",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4079166,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 35,
+          "n": "Red Center Ramp",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4079166,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 36,
+          "n": "Red Floor 1",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4079166,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 37,
+          "n": "Red Floor 2",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 4079166,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 38,
+          "n": "Blue",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 5209260,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        },
+        {
+          "sh": 39,
+          "n": "Red",
+          "fr": null,
+          "fp": null,
+          "re": null,
+          "de": null,
+          "f": 5209260,
+          "d": false,
+          "np": false,
+          "ng": false,
+          "ig": false
+        }
+      ],
+      "bodies": [
+        {
+          "p": [
+            30.41666666666667,
+            20.833333333333336
+          ],
+          "a": 0,
+          "av": 0,
+          "lv": [
+            0,
+            0
+          ],
+          "cf": {
+            "x": 0,
+            "y": 0,
+            "w": true,
+            "ct": 0
+          },
+          "fx": [
+            0,
+            1,
+            2
+          ],
+          "fz": {
+            "on": false,
+            "x": 0,
+            "y": 0,
+            "d": true,
+            "p": true,
+            "a": true,
+            "t": 0,
+            "cf": 0
+          },
+          "s": {
+            "type": "s",
+            "n": "Barriers",
+            "fric": 0,
+            "fricp": false,
+            "re": -1,
+            "de": 0.3,
+            "ld": 0,
+            "ad": 0,
+            "fr": false,
+            "bu": false,
+            "f_c": 4,
+            "f_p": true,
+            "f_1": false,
+            "f_2": false,
+            "f_3": false,
+            "f_4": false
+          }
+        },
+        {
+          "p": [
+            30.41666666666668,
+            20.833333333333336
+          ],
+          "a": 0,
+          "av": 0,
+          "lv": [
+            0,
+            0
+          ],
+          "cf": {
+            "x": 0,
+            "y": 0,
+            "w": true,
+            "ct": 0
+          },
+          "fx": [
+            3,
+            5,
+            4
+          ],
+          "fz": {
+            "on": false,
+            "x": 0,
+            "y": 0,
+            "d": true,
+            "p": true,
+            "a": true,
+            "t": 0,
+            "cf": 0
+          },
+          "s": {
+            "type": "s",
+            "n": "Walls + Ceiling",
+            "fric": 0,
+            "fricp": false,
+            "re": -1,
+            "de": 0.3,
+            "ld": 0,
+            "ad": 0,
+            "fr": false,
+            "bu": false,
+            "f_c": 2,
+            "f_p": true,
+            "f_1": true,
+            "f_2": false,
+            "f_3": false,
+            "f_4": false
+          }
+        },
+        {
+          "p": [
+            12.549744975471947,
+            33.14137675642738
+          ],
+          "a": -85.01357576661158,
+          "av": 1.6513635481109121,
+          "lv": [
+            6.360485346154352,
+            11.047392466493656
+          ],
+          "cf": {
+            "x": 0,
+            "y": -0.3333333333333333,
+            "w": true,
+            "ct": 0
+          },
+          "fx": [
+            6,
+            7,
+            8
+          ],
+          "fz": {
+            "on": false,
+            "x": 0,
+            "y": 0,
+            "d": true,
+            "p": true,
+            "a": true,
+            "t": 0,
+            "cf": 0
+          },
+          "s": {
+            "type": "d",
+            "n": "Deathball",
+            "fric": -1,
+            "fricp": false,
+            "re": -1,
+            "de": 0.05,
+            "ld": 0,
+            "ad": 0,
+            "fr": false,
+            "bu": true,
+            "f_c": 1,
+            "f_p": true,
+            "f_1": true,
+            "f_2": true,
+            "f_3": true,
+            "f_4": false
+          }
+        },
+        {
+          "p": [
+            30.416666666666668,
+            20.833333333333336
+          ],
+          "a": 0,
+          "av": 0,
+          "lv": [
+            0,
+            0
+          ],
+          "cf": {
+            "x": 0,
+            "y": 0,
+            "w": true,
+            "ct": 0
+          },
+          "fx": [
+            9,
+            10
+          ],
+          "fz": {
+            "on": false,
+            "x": 0,
+            "y": 0,
+            "d": true,
+            "p": true,
+            "a": true,
+            "t": 0,
+            "cf": 0
+          },
+          "s": {
+            "type": "s",
+            "n": "Bouncers",
+            "fric": 0.5,
+            "fricp": false,
+            "re": 3,
+            "de": 0.3,
+            "ld": 0,
+            "ad": 0,
+            "fr": false,
+            "bu": false,
+            "f_c": 1,
+            "f_p": true,
+            "f_1": true,
+            "f_2": false,
+            "f_3": false,
+            "f_4": false
+          }
+        },
+        {
+          "p": [
+            30.416666666666668,
+            20.833333333333332
+          ],
+          "a": 0,
+          "av": 0,
+          "lv": [
+            0,
+            0
+          ],
+          "cf": {
+            "x": 0,
+            "y": 0,
+            "w": true,
+            "ct": 0
+          },
+          "fx": [
+            11
+          ],
+          "fz": {
+            "on": false,
+            "x": 0,
+            "y": 0,
+            "d": true,
+            "p": true,
+            "a": true,
+            "t": 0,
+            "cf": 0
+          },
+          "s": {
+            "type": "s",
+            "n": "Background",
+            "fric": 0.5,
+            "fricp": false,
+            "re": 0.8,
+            "de": 0.3,
+            "ld": 0,
+            "ad": 0,
+            "fr": false,
+            "bu": false,
+            "f_c": 2,
+            "f_p": false,
+            "f_1": false,
+            "f_2": false,
+            "f_3": false,
+            "f_4": false
+          }
+        },
+        {
+          "p": [
+            30.666666666666668,
+            -20.833333333333332
+          ],
+          "a": 0,
+          "av": 0,
+          "lv": [
+            0,
+            0
+          ],
+          "cf": {
+            "x": 0,
+            "y": 0,
+            "w": true,
+            "ct": 0
+          },
+          "fx": [
+            15,
+            16,
+            12,
+            13,
+            14,
+            17,
+            18,
+            19,
+            25,
+            26,
+            27,
+            28,
+            29,
+            22,
+            23,
+            24,
+            20,
+            21
+          ],
+          "fz": {
+            "on": false,
+            "x": 0,
+            "y": 0,
+            "d": true,
+            "p": true,
+            "a": true,
+            "t": 0,
+            "cf": 0
+          },
+          "s": {
+            "type": "s",
+            "n": "Signature",
+            "fric": 0.5,
+            "fricp": false,
+            "re": 0.8,
+            "de": 0.3,
+            "ld": 0,
+            "ad": 0,
+            "fr": false,
+            "bu": false,
+            "f_c": 1,
+            "f_p": false,
+            "f_1": false,
+            "f_2": false,
+            "f_3": false,
+            "f_4": false
+          }
+        },
+        {
+          "p": [
+            30.416666666666664,
+            20.833333333333332
+          ],
+          "a": -2.7782322130950635e-19,
+          "av": -1.3322676295501878e-15,
+          "lv": [
+            -7.105427357601002e-15,
+            -1.1368683772161603e-13
+          ],
+          "cf": {
+            "x": 0,
+            "y": -3333.3,
+            "w": true,
+            "ct": 0
+          },
+          "fx": [
+            30,
+            31,
+            32,
+            33
+          ],
+          "fz": {
+            "on": false,
+            "x": 0,
+            "y": 0,
+            "d": true,
+            "p": true,
+            "a": true,
+            "t": 0,
+            "cf": 0
+          },
+          "s": {
+            "type": "d",
+            "n": "Blue Floor",
+            "fric": -1,
+            "fricp": true,
+            "re": -1,
+            "de": 0.06,
+            "ld": 0,
+            "ad": 0,
+            "fr": false,
+            "bu": true,
+            "f_c": 2,
+            "f_p": true,
+            "f_1": true,
+            "f_2": false,
+            "f_3": false,
+            "f_4": false
+          }
+        },
+        {
+          "p": [
+            30.416665945496025,
+            20.83333339091533
+          ],
+          "a": 4.743384504624082e-19,
+          "av": 0.001056923386908225,
+          "lv": [
+            -6.93889390391354e-18,
+            0.014792346643992564
+          ],
+          "cf": {
+            "x": 0,
+            "y": -3333.3,
+            "w": true,
+            "ct": 0
+          },
+          "fx": [
+            34,
+            35,
+            36,
+            37
+          ],
+          "fz": {
+            "on": false,
+            "x": 0,
+            "y": 0,
+            "d": true,
+            "p": true,
+            "a": true,
+            "t": 0,
+            "cf": 0
+          },
+          "s": {
+            "type": "d",
+            "n": "Red Floor",
+            "fric": -1,
+            "fricp": true,
+            "re": -1,
+            "de": 0.06,
+            "ld": 0,
+            "ad": 0,
+            "fr": false,
+            "bu": true,
+            "f_c": 2,
+            "f_p": true,
+            "f_1": true,
+            "f_2": false,
+            "f_3": false,
+            "f_4": false
+          }
+        },
+        {
+          "p": [
+            30.416666666666668,
+            20.833333333333332
+          ],
+          "a": 0,
+          "av": 0,
+          "lv": [
+            0,
+            0
+          ],
+          "cf": {
+            "x": 0,
+            "y": 0,
+            "w": true,
+            "ct": 0
+          },
+          "fx": [
+            39,
+            38
+          ],
+          "fz": {
+            "on": false,
+            "x": 0,
+            "y": 0,
+            "d": true,
+            "p": true,
+            "a": true,
+            "t": 0,
+            "cf": 0
+          },
+          "s": {
+            "type": "s",
+            "n": "Cap Zones",
+            "fric": 0.5,
+            "fricp": false,
+            "re": 0.8,
+            "de": 0.3,
+            "ld": 0,
+            "ad": 0,
+            "fr": false,
+            "bu": false,
+            "f_c": 2,
+            "f_p": false,
+            "f_1": true,
+            "f_2": false,
+            "f_3": false,
+            "f_4": false
+          }
+        }
+      ],
+      "joints": [
+        {
+          "type": "lpj",
+          "d": {
+            "cc": false,
+            "bf": 0,
+            "dl": true
+          },
+          "ba": 6,
+          "bb": -1,
+          "pax": 30.416666666666668,
+          "pay": 20.833333333333332,
+          "pa": 1.5707963267948966,
+          "pf": 0,
+          "pl": 0,
+          "pu": 0,
+          "plen": 0,
+          "pms": 0
+        },
+        {
+          "type": "lpj",
+          "d": {
+            "cc": false,
+            "bf": 0,
+            "dl": true
+          },
+          "ba": 7,
+          "bb": -1,
+          "pax": 30.416666666666668,
+          "pay": 20.833333333333332,
+          "pa": 1.5707963267948966,
+          "pf": 0,
+          "pl": 0,
+          "pu": 0,
+          "plen": 0,
+          "pms": 0
+        }
+      ],
+      "bro": [
+        5,
+        3,
+        8,
+        2,
+        1,
+        6,
+        7,
+        0,
+        4
+      ],
+      "ppm": 12,
+      "ss": []
+    },
+    "scores": [
+      null,
+      null,
+      6,
+      2,
+      null,
+      null
+    ],
+    "lscr": 2,
+    "fte": -1,
+    "discDeaths": [],
+    "players": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        "id": 6,
+        "team": 2
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        "id": 26,
+        "team": 2
+      },
+      null,
+      {
+        "id": 28,
+        "team": 3
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        "id": 42,
+        "team": 3
+      },
+      null,
+      null,
+      null,
+      null,
+      {
+        "id": 47,
+        "team": 3
+      },
+      {
+        "id": 48,
+        "team": 2
+      }
+    ],
+    "projectiles": []
+  },
+  "inputs": "AKYABgAAAAABAAYAAAADAAAGAAAAEgIABgAAAB8GAAYAAAAhAAAGAAAAJQEABgAAAC0AAAYAAABDAQAGAAAATwAABgAAAFUEAAYAAABZJAAGAAAAWjQABgAAAF02AAYAAABfJgAGAAAAYwYABgAAAGUCAAYAAAByBgAGAAAAdSQABgAAAHcgAAYAAAB9AAAGAAAAhwEABgAAAIkAAAYAAACmAQAGAAAApwUABgAAAKo1AAYAAACsJQAGAAAArQQABgAAAK4kAAYAAACvNAAGAAAAtSQABgAAALcAAAYAAAC6AgAGAAAAuwoABgAAAL4qAAYAAADECgAGAAAAySoABgAAAMwKAAYAAADiAgAGAAAA6SIABgAAAOo2AAYAAADtFgAGAAAA7gYABgAAAPAmAAYAAAD0BgAGAAABAAIABgAAARIKAAYAAAEXCAAGAAABGAkABgAAARsBAAYAAAEdIQAGAAABHjUABgAAASEFAAYAAAEpJQAGAAABOSQABgAAATomAAYAAAE9IgAGAAABPzIABgAAAUE6AAYAAAFDKgAGAAABRisABgAAAUgpAAYAAAFKIQAGAAABTiUABgAAAV01AAYAAAFhJgAGAAABYwIABgAAAWkKAAYAAAFvGgAGAAABcwoABgAAAXsCAAYAAAGHIgAGAAABiDYABgAAAYw0AAYAAAGNNQAGAAABkCUABgAAAZMAABoAAAAAAAAcAAAAACAAHAAAAAEBABwAAAAGBQAcAAAACAQAHAAAAAo0ABwAAAAMNQAcAAAADQUAHAAAABA1ABwAAAASBQAcAAAAGgQAHAAAAB0GABwAAAAeAgAcAAAAJAAAHAAAACcBABwAAAAsCQAcAAAANAgAHAAAADcKABwAAABACAAcAAAARQkAHAAAAEkBABwAAABLCQAcAAAATggAHAAAAFAKABwAAABTCAAcAAAAVAkAHAAAAF8pABwAAABtCQAcAAAAbgEAHAAAAHsFABwAAACDJQAcAAAAhTUAHAAAAIk0ABwAAACKNgAcAAAAiyYAHAAAAJAGABwAAACSJgAcAAAAmgYAHAAAAJw2ABwAAACfBgAcAAAAoCYAHAAAAKE2ABwAAACkJgAcAAAApQYAHAAAAKYEABwAAACsAAAcAAAArQEAHAAAANgJABwAAADmKQAcAAAA7QgAHAAAAPAKABwAAAD2KgAcAAAA9zoAHAAAAPoKABwAAAEFKgAcAAABBjoAHAAAAQgyABwAAAEJMAAcAAABCyEAHAAAAQ4lABwAAAEPBQAcAAABEiUAHAAAARM1ABwAAAEUMQAcAAABFjAAHAAAARggABwAAAEcBAAcAAABHgYAHAAAASAmABwAAAEiNgAcAAABJTQAHAAAASYwABwAAAEnIAAcAAABKCEAHAAAASoBABwAAAExAAAcAAABMwIAHAAAATYGABwAAAE4AgAcAAABPAoAHAAAAUICABwAAAFKBgAcAAABWCYAHAAAAWwGABwAAAFxJgAcAAABdSIAHAAAAXYAACoAAAAAAAAvAAAAAAAAMAAAAAAA",
+  "adminInputs": [],
+  "gameSettings": {
+    "map": null,
+    "gt": 2,
+    "wl": 9,
+    "q": false,
+    "tl": false,
+    "tea": true,
+    "ga": "b",
+    "mo": "sp",
+    "bal": []
+  },
+  "mn": "WDB (No Mapshake) (edit)",
+  "ma": "New Player",
+  "es": 450,
+  "mid": 716916
+}
