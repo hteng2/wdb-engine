@@ -55,15 +55,6 @@
         return "#" + rgb.toString(16).padStart(6, "0");
     }
 
-    function strokeFor(hex) {
-        const n = parseInt(hex.slice(1), 16);
-        const r = (n >> 16) & 255;
-        const g = (n >> 8) & 255;
-        const b = n & 255;
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        return lum > 140 ? "rgba(0,0,0,0.35)" : "rgba(255,255,255,0.25)";
-    }
-
     function updateToolbar() {
         if (document.activeElement !== tpsInput) {
             tpsInput.value = String(Math.round(tps));
@@ -173,8 +164,9 @@
         send({ type: "reset" });
     });
 
-    function drawShape(shape, fill, stroke) {
+    function drawShape(shape, fill) {
         if (!shape || !shape.type) return;
+        ctx.fillStyle = fill;
         if (
             shape.type === "bx" &&
             typeof shape.w === "number" &&
@@ -186,21 +178,13 @@
             ctx.rotate(shape.a || 0);
             ctx.beginPath();
             ctx.rect(-shape.w / 2, -shape.h / 2, shape.w, shape.h);
-            ctx.fillStyle = fill;
             ctx.fill();
-            ctx.strokeStyle = stroke;
-            ctx.lineWidth = 0.06;
-            ctx.stroke();
             ctx.restore();
         } else if (shape.type === "ci" && typeof shape.r === "number") {
             const c = shape.c || [0, 0];
             ctx.beginPath();
             ctx.arc(c[0], c[1], shape.r, 0, Math.PI * 2);
-            ctx.fillStyle = fill;
             ctx.fill();
-            ctx.strokeStyle = stroke;
-            ctx.lineWidth = 0.06;
-            ctx.stroke();
         } else if (Array.isArray(shape.v) && shape.v.length >= 3) {
             ctx.beginPath();
             for (let i = 0; i < shape.v.length; i++) {
@@ -209,11 +193,7 @@
                 else ctx.lineTo(p[0], p[1]);
             }
             ctx.closePath();
-            ctx.fillStyle = fill;
             ctx.fill();
-            ctx.strokeStyle = stroke;
-            ctx.lineWidth = 0.06;
-            ctx.stroke();
         }
     }
 
@@ -264,8 +244,7 @@
                 if (!fixture) continue;
                 const shape = shapes[fixture.sh];
                 if (!shape) continue;
-                const fill = fixtureColor(fixture.f);
-                drawShape(shape, fill, strokeFor(fill));
+                drawShape(shape, fixtureColor(fixture.f));
             }
             ctx.restore();
         }
