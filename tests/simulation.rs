@@ -387,9 +387,10 @@ fn wdb_ball_grapple_y150() {
     diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, 10.0);
 }
 
-/// Two players grapple the deathball from opposite sides while the ball spins
-/// against the right wall. Gravity and the rotating grapple anchors pull on the
-/// ball; the fast engine diverges from the exact engine.
+/// A spinning deathball sits in mid-air against the right wall. Two nearby
+/// players enter grapple (action2) from opposite sides of the ball. The rotating
+/// grapple anchors pull on the ball and the fast engine diverges from the exact
+/// engine.
 #[test]
 fn wdb_spinning_ball_two_grapples_fast() {
     let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
@@ -406,26 +407,19 @@ fn wdb_spinning_ball_two_grapples_fast() {
     initial["ftu"] = json!(-1);
     initial["fte"] = json!(-1);
     let ppm = map.physics.ppm;
-    let ball_r = 12.5 / ppm;
     // Deathball tangent to the inner face of the right wall.
     let bx = (355.0 - 12.5 - 12.5 + 365.0) / ppm;
     let by = (50.0 + 250.0) / ppm;
     initial["physics"]["bodies"][2]["p"] = json!([bx, by]);
     initial["physics"]["bodies"][2]["lv"] = json!([0.0, 0.0]);
     initial["physics"]["bodies"][2]["av"] = json!(40.0);
-    // Blue below-left of the ball, red above-left, both grappling the ball.
-    let offsets: [(f64, f64); 2] = [(-1.0, 2.5), (-1.0, -2.5)];
+    // Blue below-left of the ball, red above-left; neither is swinging yet.
+    let offsets: [(f64, f64); 2] = [(-1.5, 2.5), (-1.5, -2.5)];
     for (i, &(dx, dy)) in offsets.iter().enumerate() {
-        let d = (dx * dx + dy * dy).sqrt();
         initial["discs"][i]["x"] = json!(bx + dx);
         initial["discs"][i]["y"] = json!(by + dy);
         initial["discs"][i]["xv"] = json!(0.0);
         initial["discs"][i]["yv"] = json!(0.0);
-        initial["discs"][i]["swing"] = json!({
-            "b": 2,
-            "p": [dx / d * ball_r, dy / d * ball_r],
-            "l": d - ball_r
-        });
     }
     let blue = Some(SimInput {
         action2: true,
@@ -436,13 +430,19 @@ fn wdb_spinning_ball_two_grapples_fast() {
         ..Default::default()
     });
     let inputs = vec![vec![blue, red]; 160];
-    // Sanity: both grapples stay attached while the ball spins.
+    // Sanity: both players successfully enter grapple on the spinning ball.
     let admin = json!({});
     let mut sim = Simulation::new(&initial, &map, &gs, &admin);
     sim.step(&inputs[0], &map);
     let out = sim.to_value();
-    assert!(out["discs"][0]["swing"].is_object());
-    assert!(out["discs"][1]["swing"].is_object());
+    assert!(
+        out["discs"][0]["swing"].is_object(),
+        "blue player should have entered grapple"
+    );
+    assert!(
+        out["discs"][1]["swing"].is_object(),
+        "red player should have entered grapple"
+    );
     diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, 10.0);
 }
 
