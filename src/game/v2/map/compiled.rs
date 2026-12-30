@@ -8,8 +8,8 @@
 use super::layout::MapLayout;
 use super::queries::StaticQueryCache;
 use crate::game::map::MapFile;
-use crate::game::physics::{convex_hull, floor_team_for_name, BodyKind, Fixture, LocalShape, V2};
-use crate::game::simulation::normalized_physics_arc;
+use crate::game::v2::physics::{convex_hull, floor_team_for_name, BodyKind, Fixture, LocalShape, V2};
+use super::json::normalized_physics_arc;
 use crate::game::v2::wire::value::{
     get_f64_or, get_i64_trunc, get_truthy, pair_from_value, truthy,
 };

@@ -2,8 +2,8 @@
 
 use super::rays::*;
 use super::runtime::{begin_contact_effects, Disc, JointHandle, StepScratch, SwingNew};
-use crate::game::physics::*;
-use crate::game::simulation::SimInput;
+use crate::game::v2::physics::*;
+use crate::game::input::SimInput;
 use crate::game::v2::map::runtime::{LpjTrigCache, MapRuntime};
 use crate::game::v2::map::CompiledJoint as CachedJoint;
 use crate::game::v2::state::*;

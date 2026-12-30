@@ -5,10 +5,10 @@
 //! formatting intentionally match the exact engine so differential tests can
 //! compare canonical output after every tick.
 
-use crate::game::physics::V2;
 use crate::game::simulation as exact;
 use crate::game::v2::map::compiled::body_key_meta;
 use crate::game::v2::map::{BodyKey, CompiledJoint, CompiledMap};
+use crate::game::v2::physics::V2;
 use crate::game::v2::wire::value::{get_f64_or, get_i64_trunc, get_truthy, pair_from_value};
 use serde_json::{Map, Value};
 
@@ -525,9 +525,9 @@ pub struct BodyState {
 impl From<exact::BodyState> for BodyState {
     fn from(value: exact::BodyState) -> Self {
         Self {
-            p: value.p,
+            p: V2::new(value.p.x, value.p.y),
             a: value.a,
-            lv: value.lv,
+            lv: V2::new(value.lv.x, value.lv.y),
             av: value.av,
         }
     }
@@ -901,7 +901,7 @@ impl V2State {
         Self {
             ms_present: value.ms_present,
             ms: value.ms.into(),
-            shk: value.shk,
+            shk: V2::new(value.shk.x, value.shk.y),
             rl: value.rl,
             seed_present: value.seed_present,
             seed: value.seed,

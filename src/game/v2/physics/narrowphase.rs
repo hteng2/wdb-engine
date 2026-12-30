@@ -3,7 +3,7 @@
 //! Geometry and manifold generation are ported from the reference Box2D
 //! behavior; these public V2 types define the phase boundary.
 
-use crate::game::physics::V2;
+use crate::game::v2::physics::V2;
 use smallvec::SmallVec;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

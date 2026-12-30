@@ -6,7 +6,9 @@
 //! differential oracle.
 
 use crate::game::map::MapFile;
-use crate::game::simulation::{create_new_state, normalized_physics_arc, SimInput};
+use crate::game::input::SimInput;
+use crate::game::v2::gameplay::init::create_new_state;
+use crate::game::v2::map::json::normalized_physics_arc;
 use crate::game::v2::gameplay::step_core::step_typed;
 use crate::game::v2::map::{CompiledMap, MapRuntime};
 use crate::game::v2::state::game_state::{players_to_value, scores_to_value};

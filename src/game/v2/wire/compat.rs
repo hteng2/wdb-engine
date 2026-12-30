@@ -1,7 +1,7 @@
 //! Compatibility facade matching the exact engine's public surface.
 
 use crate::game::map::MapFile;
-use crate::game::simulation::SimInput;
+use crate::game::input::SimInput;
 use crate::game::v2::engine::V2Engine;
 use crate::game::v2::state::V2State;
 use serde_json::Value;

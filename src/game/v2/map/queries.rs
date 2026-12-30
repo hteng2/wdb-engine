@@ -2,7 +2,7 @@
 
 use super::layout::MapLayout;
 use crate::game::map::MapFile;
-use crate::game::physics::floor_team_for_name;
+use crate::game::v2::physics::floor_team_for_name;
 use crate::game::v2::state::ids::{MapBodyId, MapFixtureId};
 
 /// Precomputed lookup data for gameplay queries that only depend on the map.

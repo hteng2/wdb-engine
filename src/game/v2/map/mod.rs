@@ -1,6 +1,7 @@
 //! Immutable compiled map data and static query caches.
 
 pub mod compiled;
+pub mod json;
 pub mod layout;
 pub mod queries;
 pub mod runtime;

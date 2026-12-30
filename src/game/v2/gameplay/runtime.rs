@@ -1,6 +1,6 @@
 //! Per-tick runtime scratch and contact callbacks for the V2 step.
 
-use crate::game::physics::*;
+use crate::game::v2::physics::*;
 
 #[derive(Clone, Debug)]
 pub(super) struct Disc {

@@ -6,7 +6,7 @@
 //! here so phases do not rebuild containers per tick.
 
 use super::contact_table::ContactTable;
-use crate::game::physics::Body;
+use crate::game::v2::physics::Body;
 use crate::game::v2::state::ids::{BodyId, FixtureId, JointId};
 use crate::game::v2::state::Arena;
 

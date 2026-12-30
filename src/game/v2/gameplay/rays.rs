@@ -1,5 +1,5 @@
 use super::runtime::JointHandle;
-use crate::game::physics::*;
+use crate::game::v2::physics::*;
 
 pub(super) fn h1_gear_ref(h: JointHandle) -> GearRef {
     match h {
@@ -19,7 +19,7 @@ pub(super) fn closest_on_segment(p: V2, a: V2, b: V2) -> V2 {
 #[cfg(test)]
 mod tests {
     use super::ray_fixture_fraction;
-    use crate::game::physics::{Fixture, LocalShape, Trig, V2};
+    use crate::game::v2::physics::{Fixture, LocalShape, Trig, V2};
 
     #[test]
     fn ray_fixture_fraction_hits_rotated_box() {

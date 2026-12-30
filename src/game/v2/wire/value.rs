@@ -1,7 +1,7 @@
 //! JSON value helpers that preserve the reference's number-kind and key-order
 //! behavior.
 
-use crate::game::physics::V2;
+use crate::game::v2::physics::V2;
 use serde_json::{Map, Value};
 
 /// A JSON number that remembers whether the wire value was an integer or a

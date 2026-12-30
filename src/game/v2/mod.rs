@@ -25,5 +25,6 @@ pub mod physics;
 pub mod state;
 pub mod wire;
 
+pub use crate::game::input::SimInput;
 pub use engine::V2Engine;
 pub use wire::compat::V2Simulation;

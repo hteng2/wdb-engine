@@ -5,7 +5,7 @@
 //! cache, cap-zone marks, and per-tick scratch live here.
 
 use super::{CompiledBody, CompiledJoint, CompiledMap};
-use crate::game::physics::{LocalShape, World};
+use crate::game::v2::physics::{LocalShape, World};
 use crate::game::v2::gameplay::runtime::StepScratch;
 use std::sync::Arc;
 
@@ -14,9 +14,9 @@ pub struct LpjTrigCache {
     pub p_angle_bits: u64,
     pub body_angle_bits: u64,
     pub body_angle: f64,
-    pub local_axis: crate::game::physics::V2,
+    pub local_axis: crate::game::v2::physics::V2,
     /// Constant for a fixed map joint angle; independent of the body angle.
-    pub endpoint: crate::game::physics::V2,
+    pub endpoint: crate::game::v2::physics::V2,
 }
 
 pub struct MapRuntime {
@@ -69,7 +69,7 @@ impl MapRuntime {
             return shape.clone();
         }
         let shape = Arc::new(LocalShape::Circle {
-            c: crate::game::physics::V2::default(),
+            c: crate::game::v2::physics::V2::default(),
             r: radius,
         });
         self.disc_shapes.push((key, shape.clone()));
