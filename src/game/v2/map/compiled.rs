@@ -5,11 +5,13 @@
 //! body metadata/mass data, and joint definitions. The compiled order matches
 //! the reference body/fixture/joint construction order.
 
+use super::json::normalized_physics_arc;
 use super::layout::MapLayout;
 use super::queries::StaticQueryCache;
 use crate::game::map::MapFile;
-use crate::game::v2::physics::{convex_hull, floor_team_for_name, BodyKind, Fixture, LocalShape, V2};
-use super::json::normalized_physics_arc;
+use crate::game::v2::physics::{
+    convex_hull, floor_team_for_name, BodyKind, Fixture, LocalShape, V2,
+};
 use crate::game::v2::wire::value::{
     get_f64_or, get_i64_trunc, get_truthy, pair_from_value, truthy,
 };
@@ -627,6 +629,10 @@ impl CompiledMap {
 
     pub fn normalized_physics(&self) -> &Value {
         &self.normalized_physics
+    }
+
+    pub fn normalized_physics_arc(&self) -> Arc<Value> {
+        Arc::clone(&self.normalized_physics)
     }
 
     pub fn layout(&self) -> &MapLayout {

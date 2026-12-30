@@ -64,7 +64,7 @@ pub fn create_new_state(
 /// Build a `createNewState` result without the map physics payload (the
 /// `physics` key is a placeholder). Used by resets that only need the dynamic
 /// fields and a lazily materialized map physics template.
-pub(super) fn create_new_state_core(
+pub(crate) fn create_new_state_core(
     players: &Value,
     map: &MapFile,
     seed_in: i64,

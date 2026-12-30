@@ -7,15 +7,15 @@
 
 use crate::game::input::SimInput;
 use crate::game::map::MapFile;
-use crate::game::v2::gameplay::init::create_new_state;
+use crate::game::v2::gameplay::init::create_new_state_core;
 use crate::game::v2::gameplay::step_core::step_typed;
-use crate::game::v2::map::json::normalized_physics_arc;
 use crate::game::v2::map::{CompiledMap, MapRuntime};
 use crate::game::v2::state::game_state::{players_to_value, scores_to_value};
 use crate::game::v2::state::{
     AdminState, PhysicsState, RoundReset, SimSettings, StepOutcome, V2State,
 };
 use serde_json::Value;
+use std::sync::Arc;
 
 enum Fresh {
     NotFresh,
@@ -23,6 +23,7 @@ enum Fresh {
     /// Round-reset state after a round transition.
     Reset {
         state: Value,
+        physics: Arc<Value>,
     },
 }
 
@@ -35,12 +36,14 @@ pub struct V2Engine {
     template: Value,
     initial_state: V2State,
     game_settings: Value,
+    physics_template: PhysicsState,
     fresh: Fresh,
 }
 
 impl V2Engine {
     pub fn new(initial: &Value, map: &MapFile, gs: &Value, admin: &Value) -> Self {
         let compiled = CompiledMap::new(map);
+        let physics_template = PhysicsState::from_value(compiled.normalized_physics());
         let runtime = MapRuntime::new(compiled);
         let state = V2State::from_value(initial);
         let settings = SimSettings::from_value(gs);
@@ -53,6 +56,7 @@ impl V2Engine {
             settings,
             admin,
             game_settings: gs.clone(),
+            physics_template,
             fresh: Fresh::Initial,
         }
     }
@@ -71,11 +75,17 @@ impl V2Engine {
                 self.fresh = Fresh::NotFresh;
             }
             StepOutcome::Reset(reset) => {
-                let light = build_reset_state(&reset, &self.runtime, &self.game_settings);
-                let physics =
-                    PhysicsState::from_value(self.runtime.compiled().normalized_physics());
+                let light = build_reset_state_core(
+                    &reset,
+                    self.runtime.compiled().map(),
+                    &self.game_settings,
+                );
+                let physics = self.physics_template.clone();
                 self.state = V2State::from_value_with_physics(&light, physics);
-                self.fresh = Fresh::Reset { state: light };
+                self.fresh = Fresh::Reset {
+                    state: light,
+                    physics: self.runtime.compiled().normalized_physics_arc(),
+                };
             }
         }
     }
@@ -95,7 +105,13 @@ impl V2Engine {
     pub fn to_value(&self) -> Value {
         match &self.fresh {
             Fresh::Initial => self.template.clone(),
-            Fresh::Reset { state } => state.clone(),
+            Fresh::Reset { state, physics } => {
+                let mut out = state.clone();
+                if let Value::Object(obj) = &mut out {
+                    obj.insert("physics".to_string(), (**physics).clone());
+                }
+                out
+            }
             Fresh::NotFresh => self.state.to_value(&self.template, self.runtime.compiled()),
         }
     }
@@ -110,10 +126,9 @@ impl V2Engine {
     }
 }
 
-fn build_reset_state(reset: &RoundReset, runtime: &MapRuntime, game_settings: &Value) -> Value {
-    let map = runtime.compiled().map();
+fn build_reset_state_core(reset: &RoundReset, map: &MapFile, game_settings: &Value) -> Value {
     let players_value = players_to_value(&reset.players);
-    let mut new_state = create_new_state(
+    let mut new_state = create_new_state_core(
         &players_value,
         map,
         reset.seed,
@@ -128,11 +143,6 @@ fn build_reset_state(reset: &RoundReset, runtime: &MapRuntime, game_settings: &V
         obj.insert("lscr".to_string(), Value::from(reset.lscr));
         let rc_value = reset.rc_new.map(|v| v.to_json()).unwrap_or(Value::Null);
         obj.insert("rc".to_string(), rc_value);
-        // Ensure the normalized physics arc is present in the exact position.
-        obj.insert(
-            "physics".to_string(),
-            (*normalized_physics_arc(map)).clone(),
-        );
     }
     new_state
 }

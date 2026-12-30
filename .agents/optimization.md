@@ -35,8 +35,11 @@ equality on every replay frame. Profile with callgrind on one 1v2 replay
 - [x] **V2-2. TreeNode center cache (reverted).** Caching `lo+hi` per tree node
       increased total instructions 54.38M -> 54.66M (extra writes/copies), so
       reverted.
-- [ ] Fix V2 round-reset path to reuse cached typed physics template instead
-      of reparsing normalized map physics JSON on every reset.
+- [x] **V2-3. Cache typed reset state.** Build reset output from
+      `create_new_state_core` and reuse a cached `PhysicsState` template
+      instead of reparsing normalized map physics JSON every reset. 1v2
+      replay ~298–305k -> ~316k ticks/s (+5–6%); callgrind instructions
+      54.38M -> 51.27M; all 21 replays bit-identical.
 - [ ] Remove remaining duplicate map-descriptor/state work between
       `CompiledMap`, `MapRuntime`, and `V2State` where it is not observable.
 - [ ] Optimize dynamic-tree rebuild/query while preserving exact DFS discovery
