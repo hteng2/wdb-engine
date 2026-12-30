@@ -1501,7 +1501,6 @@ const NONE: usize = usize::MAX;
 #[derive(Clone, Copy, Debug)]
 struct TreeNode {
     aabb: BroadAabb,
-    center: V2,
     parent: usize,
     child1: usize,
     child2: usize,
@@ -1513,7 +1512,6 @@ impl TreeNode {
     fn empty() -> Self {
         Self {
             aabb: BroadAabb::new(V2::default(), V2::default()),
-            center: V2::default(),
             parent: NONE,
             child1: NONE,
             child2: NONE,
@@ -1523,7 +1521,6 @@ impl TreeNode {
     #[inline]
     fn set_aabb(&mut self, aabb: BroadAabb) {
         self.aabb = aabb;
-        self.center = aabb.center();
     }
 }
 
@@ -1668,7 +1665,7 @@ impl DynamicTree {
         // `self.nodes`. `allocate_node` is only called after the traversal.
         unsafe {
             let base = self.nodes.as_ptr();
-            let center = (*base.add(leaf)).center;
+            let center = (*base.add(leaf)).aabb.center();
             if TRACK {
                 loop {
                     let node = &*base.add(sibling);
@@ -1677,8 +1674,8 @@ impl DynamicTree {
                         break;
                     }
                     let c2 = node.child2;
-                    let center1 = (*base.add(c1)).center;
-                    let center2 = (*base.add(c2)).center;
+                    let center1 = (*base.add(c1)).aabb.center();
+                    let center2 = (*base.add(c2)).aabb.center();
                     let norm1 = (center1.x - center.x).abs() + (center1.y - center.y).abs();
                     let norm2 = (center2.x - center.x).abs() + (center2.y - center.y).abs();
                     let margin = (norm1 - norm2).abs();
@@ -1695,8 +1692,8 @@ impl DynamicTree {
                         break;
                     }
                     let c2 = node.child2;
-                    let center1 = (*base.add(c1)).center;
-                    let center2 = (*base.add(c2)).center;
+                    let center1 = (*base.add(c1)).aabb.center();
+                    let center2 = (*base.add(c2)).aabb.center();
                     let norm1 = (center1.x - center.x).abs() + (center1.y - center.y).abs();
                     let norm2 = (center2.x - center.x).abs() + (center2.y - center.y).abs();
                     sibling = if norm1 < norm2 { c1 } else { c2 };

@@ -97,6 +97,15 @@ each task; report benchmarked performance every 5th task.
     - Parity: full `cargo test`, `work/check_replays.sh` (all 21 replays match),
       and 200-tick 2v2 JS long-parity checkpoint match.
 
+- [x] **15. Compact `DynamicTree` node layout.**
+    - Removed the cached node `center` (derived on demand with
+      `BroadAabb::center()`), shrinking `TreeNode` from 80 bytes to a 64-byte
+      cache-line-sized node while preserving exact tree topology/order.
+    - 20-iteration stat run: instructions 14.763B → 14.709B (**−0.4%**); cycles
+      4.8849B → 4.8805B (neutral/noise).
+    - Parity: full `cargo test`, `work/check_replays.sh`, and 200-tick 2v2 JS
+      long-parity checkpoint match.
+
 ## Open tasks
 
 - [x] **8. Optimize dynamic-tree rebuild/insertion (broadphase).** - Specialized `DynamicTree::insert_leaf` with const-generic margin
@@ -129,19 +138,16 @@ each task; report benchmarked performance every 5th task.
       only bitwise-identical angle evaluations.
 - [ ] **14. Position solver follow-up.** `solve_contact_position` 6.28% +
       `solve_joint_position` 4.66% (~10.9%) after the first-pass cleanup.
-- [ ] **15. Compact `DynamicTree` node layout.** Current `TreeNode` is 80 bytes
-      (aabb 32 + center 16 + four `usize` 32), making traversal/update index
-      arithmetic expensive. Try u32 indices or removing cached center for a
-      64-byte node while preserving exact tree topology.
+
 - [ ] **16. Investigate `step_typed` hot loop details.** `step_typed` is still
       ~11.9% with `step_with_begin` closure ~3.3%; use line-level attribution to
       split per-disc parsing, joint setup, contact callbacks, and state writeback.
 - [ ] **17. Optimize island building.** `build_islands_into` ~2.3%; reduce
       adjacency/vector-push overhead while preserving expansion order.
 
-## Latest profile snapshot (after task 13)
+## Latest profile snapshot (after task 15)
 
-- 20-iteration stat run: 4.8849B cycles, 14.763B instructions (task 6 baseline:
+- 20-iteration stat run: 4.8805B cycles, 14.709B instructions (task 6 baseline:
   5.2295B / 15.629B); cycles fluctuate, prefer instructions and relative
   symbol shares.
 - Top symbols: `step_typed` 11.96%, `insert_leaf::<false,true>` 7.37%,
@@ -150,7 +156,7 @@ each task; report benchmarked performance every 5th task.
   `__sincos_fma` 3.89%, `solve_joint_position` 3.53%, `compute_toi_pair` 3.37%,
   `step_with_begin` closure 3.07%, `distance_gjk` 2.98%,
   `build_islands_into` 2.66%, `solve_contact_velocity` 1.99%, `memmove` 1.87%,
-  `floor` 1.84%
+  `floor` 1.84% (profile taken after task 13; layout change is incremental)
 
 ## Validation checklist per task
 
