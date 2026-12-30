@@ -1513,8 +1513,8 @@ impl BroadAabb {
             && other.hi.y <= self.hi.y
     }
     #[inline]
-    fn center(&self) -> V2 {
-        V2::new((self.lo.x + self.hi.x) / 2.0, (self.lo.y + self.hi.y) / 2.0)
+    fn center_sum(&self) -> V2 {
+        V2::new(self.lo.x + self.hi.x, self.lo.y + self.hi.y)
     }
     /// Reference `b2AABB.TestOverlap` (exact subtraction order).
     #[inline]
@@ -1702,7 +1702,9 @@ impl DynamicTree {
         // `self.nodes`. `allocate_node` is only called after the traversal.
         unsafe {
             let base = self.nodes.as_ptr();
-            let center = (*base.add(leaf)).aabb.center();
+            // Doubled centers: scaling by 2 is exact and preserves every
+            // subtraction/comparison bit-for-bit, while avoiding `/2` per node.
+            let center = (*base.add(leaf)).aabb.center_sum();
             if TRACK {
                 loop {
                     let node = &*base.add(sibling);
@@ -1711,11 +1713,11 @@ impl DynamicTree {
                         break;
                     }
                     let c2 = node.child2;
-                    let center1 = (*base.add(c1)).aabb.center();
-                    let center2 = (*base.add(c2)).aabb.center();
+                    let center1 = (*base.add(c1)).aabb.center_sum();
+                    let center2 = (*base.add(c2)).aabb.center_sum();
                     let norm1 = (center1.x - center.x).abs() + (center1.y - center.y).abs();
                     let norm2 = (center2.x - center.x).abs() + (center2.y - center.y).abs();
-                    let margin = (norm1 - norm2).abs();
+                    let margin = ((norm1 - norm2) * 0.5).abs();
                     if margin < min_margin {
                         min_margin = margin;
                     }
@@ -1729,8 +1731,8 @@ impl DynamicTree {
                         break;
                     }
                     let c2 = node.child2;
-                    let center1 = (*base.add(c1)).aabb.center();
-                    let center2 = (*base.add(c2)).aabb.center();
+                    let center1 = (*base.add(c1)).aabb.center_sum();
+                    let center2 = (*base.add(c2)).aabb.center_sum();
                     let norm1 = (center1.x - center.x).abs() + (center1.y - center.y).abs();
                     let norm2 = (center2.x - center.x).abs() + (center2.y - center.y).abs();
                     sibling = if norm1 < norm2 { c1 } else { c2 };

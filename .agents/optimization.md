@@ -20,6 +20,13 @@ task; report benchmarked performance every 5th task.
 - [ ] **16. Investigate `step_typed` hot loop details.** `step_typed` is still
       ~11.9% with `step_with_begin` closure ~3.3%; use line-level attribution to
       split per-disc parsing, joint setup, contact callbacks, and state writeback.
+- [x] **20. Reduce dynamic-tree insertion center math.** - Replaced per-node `/2` center math with doubled center sums; TRACK
+      margins scaled back by `0.5` so cached topology margins are unchanged. - 20-iteration stat run: instructions 14.348B → 14.268B (**−0.56%**);
+      cycles 4.849B → 4.868B (noise). - Parity: full `cargo test` + all 21 exact replays match.
+- [ ] **21. Reuse disc bodies across exact ticks (bit-exact mass recompute).**
+      Extend the fast-only persistent disc-body reuse path to the exact engine,
+      calling `recompute_mass` when density changes (instead of the fast ratio
+      shortcut) so output stays bit-identical.
 - [ ] **17. Optimize island building.** `build_islands_into` ~2.2%; reduce
       adjacency/vector-push overhead while preserving expansion order.
       (Attempted flat CSR adjacency: regressed ~0.7% instructions / 1.2% cycles;
