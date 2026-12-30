@@ -702,20 +702,31 @@ impl World {
 
         // Distance joints.
         for idx in 0..self.distance_joints.len() {
-            let j = self.distance_joints[idx];
-            let a = &self.bodies[j.a];
-            let r1 = a.trig.rot(j.local_a - a.local_center);
-            let (b, r2, inv_mass_b, inv_i_b) = match j.b {
+            let (ai, bi, local_a, local_b, length_target, frequency_hz, damping_ratio) = {
+                let j = &self.distance_joints[idx];
+                (
+                    j.a,
+                    j.b,
+                    j.local_a,
+                    j.local_b,
+                    j.length,
+                    j.frequency_hz,
+                    j.damping_ratio,
+                )
+            };
+            let a = &self.bodies[ai];
+            let r1 = a.trig.rot(local_a - a.local_center);
+            let (b, r2, inv_mass_b, inv_i_b) = match bi {
                 Some(bi) => {
                     let b = &self.bodies[bi];
-                    let r2 = b.trig.rot(j.local_b - b.local_center);
+                    let r2 = b.trig.rot(local_b - b.local_center);
                     (Some(b), r2, b.inv_mass, b.inv_inertia)
                 }
                 None => (None, V2::default(), 0.0, 0.0),
             };
             let d = match b {
                 Some(b) => (b.world_center() + r2) - (a.world_center() + r1),
-                None => j.local_b - (a.world_center() + r1),
+                None => local_b - (a.world_center() + r1),
             };
             let length = d.len();
             let u = if length > LINEAR_SLOP {
@@ -730,10 +741,10 @@ impl World {
             let mut mass = if inv_mass != 0.0 { 1.0 / inv_mass } else { 0.0 };
             let mut gamma = 0.0;
             let mut bias = 0.0;
-            if j.frequency_hz > 0.0 {
-                let c = length - j.length;
-                let omega = 2.0 * std::f64::consts::PI * j.frequency_hz;
-                let dmp = 2.0 * mass * j.damping_ratio * omega;
+            if frequency_hz > 0.0 {
+                let c = length - length_target;
+                let omega = 2.0 * std::f64::consts::PI * frequency_hz;
+                let dmp = 2.0 * mass * damping_ratio * omega;
                 let k = mass * omega * omega;
                 let g = dt * (dmp + dt * k);
                 gamma = if g != 0.0 { 1.0 / g } else { 0.0 };
@@ -743,6 +754,8 @@ impl World {
             }
             let rj = &mut self.distance_joints[idx];
             rj.u = u;
+            rj.r_a = r1;
+            rj.r_b = r2;
             rj.mass = mass;
             rj.gamma = gamma;
             rj.bias = bias;
@@ -2234,144 +2247,160 @@ impl World {
     }
 
     fn solve_contact_velocity(&mut self, ci: usize) {
-        {
-            let (a, b) = (self.solver_contacts[ci].a, self.solver_contacts[ci].b);
-            let normal = self.solver_contacts[ci].normal;
-            let tangent = V2::new(normal.y, -normal.x);
-            let friction = self.solver_contacts[ci].friction;
-            let point_count = self.solver_contacts[ci].points.len();
-            let inv_ma = self.bodies[a].inv_mass;
-            let inv_ia = self.bodies[a].inv_inertia;
-            let inv_mb = self.bodies[b].inv_mass;
-            let inv_ib = self.bodies[b].inv_inertia;
-            let mut va = self.bodies[a].vel;
-            let mut wa = self.bodies[a].ang_vel;
-            let mut vb = self.bodies[b].vel;
-            let mut wb = self.bodies[b].ang_vel;
+        let c = &mut self.solver_contacts[ci];
+        let (a, b) = (c.a, c.b);
+        let normal = c.normal;
+        let tangent = V2::new(normal.y, -normal.x);
+        let friction = c.friction;
+        let point_count = c.points.len();
+        let inv_ma = self.bodies[a].inv_mass;
+        let inv_ia = self.bodies[a].inv_inertia;
+        let inv_mb = self.bodies[b].inv_mass;
+        let inv_ib = self.bodies[b].inv_inertia;
+        let mut va = self.bodies[a].vel;
+        let mut wa = self.bodies[a].ang_vel;
+        let mut vb = self.bodies[b].vel;
+        let mut wb = self.bodies[b].ang_vel;
 
-            for j in 0..point_count {
-                let r_a = self.solver_contacts[ci].points[j].r_a;
-                let r_b = self.solver_contacts[ci].points[j].r_b;
-                let tangent_mass = self.solver_contacts[ci].points[j].tangent_mass;
-                let dv = V2::new(
-                    vb.x - wb * r_b.y - va.x + wa * r_a.y,
-                    vb.y + wb * r_b.x - va.y - wa * r_a.x,
-                );
-                let vt = dv.dot(tangent);
-                let lambda = tangent_mass * -vt;
-                let max_friction = friction * self.solver_contacts[ci].points[j].normal_impulse;
-                let ccp = &mut self.solver_contacts[ci].points[j];
-                let new_impulse = (ccp.tangent_impulse + lambda).clamp(-max_friction, max_friction);
-                let lambda = new_impulse - ccp.tangent_impulse;
-                ccp.tangent_impulse = new_impulse;
-                let p = tangent * lambda;
-                va.x -= inv_ma * p.x;
-                va.y -= inv_ma * p.y;
-                wa -= inv_ia * (r_a.x * p.y - r_a.y * p.x);
-                vb.x += inv_mb * p.x;
-                vb.y += inv_mb * p.y;
-                wb += inv_ib * (r_b.x * p.y - r_b.y * p.x);
+        for pj in c.points.iter_mut() {
+            let r_a = pj.r_a;
+            let r_b = pj.r_b;
+            let tangent_mass = pj.tangent_mass;
+            let dv = V2::new(
+                vb.x - wb * r_b.y - va.x + wa * r_a.y,
+                vb.y + wb * r_b.x - va.y - wa * r_a.x,
+            );
+            let vt = dv.dot(tangent);
+            let lambda = tangent_mass * -vt;
+            let max_friction = friction * pj.normal_impulse;
+            let new_impulse = (pj.tangent_impulse + lambda).clamp(-max_friction, max_friction);
+            let lambda = new_impulse - pj.tangent_impulse;
+            pj.tangent_impulse = new_impulse;
+            let p = tangent * lambda;
+            va.x -= inv_ma * p.x;
+            va.y -= inv_ma * p.y;
+            wa -= inv_ia * (r_a.x * p.y - r_a.y * p.x);
+            vb.x += inv_mb * p.x;
+            vb.y += inv_mb * p.y;
+            wb += inv_ib * (r_b.x * p.y - r_b.y * p.x);
+        }
+
+        if point_count == 1 {
+            let p0 = &mut c.points[0];
+            let r_a = p0.r_a;
+            let r_b = p0.r_b;
+            let dv = V2::new(
+                vb.x - wb * r_b.y - va.x + wa * r_a.y,
+                vb.y + wb * r_b.x - va.y - wa * r_a.x,
+            );
+            let vn = dv.dot(normal);
+            let lambda = -p0.normal_mass * (vn - p0.velocity_bias);
+            let old = p0.normal_impulse;
+            let new_impulse = (old + lambda).max(0.0);
+            let lambda = new_impulse - old;
+            let p = normal * lambda;
+            va.x -= inv_ma * p.x;
+            va.y -= inv_ma * p.y;
+            wa -= inv_ia * (r_a.x * p.y - r_a.y * p.x);
+            vb.x += inv_mb * p.x;
+            vb.y += inv_mb * p.y;
+            wb += inv_ib * (r_b.x * p.y - r_b.y * p.x);
+            p0.normal_impulse = new_impulse;
+        } else {
+            let k_mat = c.k;
+            let nm = c.normal_mass;
+            let a_x;
+            let a_y;
+            let cp1_r_a;
+            let cp1_r_b;
+            let cp2_r_a;
+            let cp2_r_b;
+            let cp1_velocity_bias;
+            let cp2_velocity_bias;
+            let cp1_normal_mass;
+            let cp2_normal_mass;
+            {
+                let cp1 = &c.points[0];
+                let cp2 = &c.points[1];
+                a_x = cp1.normal_impulse;
+                a_y = cp2.normal_impulse;
+                cp1_r_a = cp1.r_a;
+                cp1_r_b = cp1.r_b;
+                cp2_r_a = cp2.r_a;
+                cp2_r_b = cp2.r_b;
+                cp1_velocity_bias = cp1.velocity_bias;
+                cp2_velocity_bias = cp2.velocity_bias;
+                cp1_normal_mass = cp1.normal_mass;
+                cp2_normal_mass = cp2.normal_mass;
             }
-
-            if point_count == 1 {
-                let r_a = self.solver_contacts[ci].points[0].r_a;
-                let r_b = self.solver_contacts[ci].points[0].r_b;
-                let dv = V2::new(
-                    vb.x - wb * r_b.y - va.x + wa * r_a.y,
-                    vb.y + wb * r_b.x - va.y - wa * r_a.x,
-                );
-                let vn = dv.dot(normal);
-                let ccp = &self.solver_contacts[ci].points[0];
-                let lambda = -ccp.normal_mass * (vn - ccp.velocity_bias);
-                let old = ccp.normal_impulse;
-                let new_impulse = (old + lambda).max(0.0);
-                let lambda = new_impulse - old;
-                let p = normal * lambda;
-                va.x -= inv_ma * p.x;
-                va.y -= inv_ma * p.y;
-                wa -= inv_ia * (r_a.x * p.y - r_a.y * p.x);
-                vb.x += inv_mb * p.x;
-                vb.y += inv_mb * p.y;
-                wb += inv_ib * (r_b.x * p.y - r_b.y * p.x);
-                self.solver_contacts[ci].points[0].normal_impulse = new_impulse;
-            } else {
-                let cp1 = self.solver_contacts[ci].points[0];
-                let cp2 = self.solver_contacts[ci].points[1];
-                let k_mat = self.solver_contacts[ci].k;
-                let nm = self.solver_contacts[ci].normal_mass;
-                let a_x = cp1.normal_impulse;
-                let a_y = cp2.normal_impulse;
-                let dv1 = V2::new(
-                    vb.x - wb * cp1.r_b.y - va.x + wa * cp1.r_a.y,
-                    vb.y + wb * cp1.r_b.x - va.y - wa * cp1.r_a.x,
-                );
-                let dv2 = V2::new(
-                    vb.x - wb * cp2.r_b.y - va.x + wa * cp2.r_a.y,
-                    vb.y + wb * cp2.r_b.x - va.y - wa * cp2.r_a.x,
-                );
-                let vn1 = dv1.dot(normal);
-                let vn2 = dv2.dot(normal);
-                let mut b_x = vn1 - cp1.velocity_bias;
-                let mut b_y = vn2 - cp2.velocity_bias;
-                b_x -= k_mat[0][0] * a_x + k_mat[0][1] * a_y;
-                b_y -= k_mat[1][0] * a_x + k_mat[1][1] * a_y;
-                let mut x_x;
-                let mut x_y;
-                let mut apply_impulse = true;
-                loop {
-                    x_x = -(nm[0][0] * b_x + nm[0][1] * b_y);
-                    x_y = -(nm[1][0] * b_x + nm[1][1] * b_y);
-                    if x_x >= 0.0 && x_y >= 0.0 {
-                        break;
-                    }
-                    x_x = -cp1.normal_mass * b_x;
-                    x_y = 0.0;
-                    let vn2_ = k_mat[1][0] * x_x + b_y;
-                    if x_x >= 0.0 && vn2_ >= 0.0 {
-                        break;
-                    }
-                    x_x = 0.0;
-                    x_y = -cp2.normal_mass * b_y;
-                    let vn1_ = k_mat[0][1] * x_y + b_x;
-                    if x_y >= 0.0 && vn1_ >= 0.0 {
-                        break;
-                    }
-                    x_x = 0.0;
-                    x_y = 0.0;
-                    let vn1_2 = b_x;
-                    let vn2_2 = b_y;
-                    if vn1_2 >= 0.0 && vn2_2 >= 0.0 {
-                        break;
-                    }
-                    // Reference breaks out without applying any impulse when
-                    // neither point can satisfy the complementarity condition.
-                    apply_impulse = false;
+            let dv1 = V2::new(
+                vb.x - wb * cp1_r_b.y - va.x + wa * cp1_r_a.y,
+                vb.y + wb * cp1_r_b.x - va.y - wa * cp1_r_a.x,
+            );
+            let dv2 = V2::new(
+                vb.x - wb * cp2_r_b.y - va.x + wa * cp2_r_a.y,
+                vb.y + wb * cp2_r_b.x - va.y - wa * cp2_r_a.x,
+            );
+            let vn1 = dv1.dot(normal);
+            let vn2 = dv2.dot(normal);
+            let mut b_x = vn1 - cp1_velocity_bias;
+            let mut b_y = vn2 - cp2_velocity_bias;
+            b_x -= k_mat[0][0] * a_x + k_mat[0][1] * a_y;
+            b_y -= k_mat[1][0] * a_x + k_mat[1][1] * a_y;
+            let mut x_x;
+            let mut x_y;
+            let mut apply_impulse = true;
+            loop {
+                x_x = -(nm[0][0] * b_x + nm[0][1] * b_y);
+                x_y = -(nm[1][0] * b_x + nm[1][1] * b_y);
+                if x_x >= 0.0 && x_y >= 0.0 {
                     break;
                 }
-                if apply_impulse {
-                    let d_x = x_x - a_x;
-                    let d_y = x_y - a_y;
-                    let p1 = normal * d_x;
-                    let p2 = normal * d_y;
-                    va.x -= inv_ma * (p1.x + p2.x);
-                    va.y -= inv_ma * (p1.y + p2.y);
-                    wa -= inv_ia
-                        * (cp1.r_a.x * p1.y - cp1.r_a.y * p1.x + cp2.r_a.x * p2.y
-                            - cp2.r_a.y * p2.x);
-                    vb.x += inv_mb * (p1.x + p2.x);
-                    vb.y += inv_mb * (p1.y + p2.y);
-                    wb += inv_ib
-                        * (cp1.r_b.x * p1.y - cp1.r_b.y * p1.x + cp2.r_b.x * p2.y
-                            - cp2.r_b.y * p2.x);
-                    self.solver_contacts[ci].points[0].normal_impulse = x_x;
-                    self.solver_contacts[ci].points[1].normal_impulse = x_y;
+                x_x = -cp1_normal_mass * b_x;
+                x_y = 0.0;
+                let vn2_ = k_mat[1][0] * x_x + b_y;
+                if x_x >= 0.0 && vn2_ >= 0.0 {
+                    break;
                 }
+                x_x = 0.0;
+                x_y = -cp2_normal_mass * b_y;
+                let vn1_ = k_mat[0][1] * x_y + b_x;
+                if x_y >= 0.0 && vn1_ >= 0.0 {
+                    break;
+                }
+                x_x = 0.0;
+                x_y = 0.0;
+                let vn1_2 = b_x;
+                let vn2_2 = b_y;
+                if vn1_2 >= 0.0 && vn2_2 >= 0.0 {
+                    break;
+                }
+                // Reference breaks out without applying any impulse when
+                // neither point can satisfy the complementarity condition.
+                apply_impulse = false;
+                break;
             }
-            self.bodies[a].vel = va;
-            self.bodies[a].ang_vel = wa;
-            self.bodies[b].vel = vb;
-            self.bodies[b].ang_vel = wb;
+            if apply_impulse {
+                let d_x = x_x - a_x;
+                let d_y = x_y - a_y;
+                let p1 = normal * d_x;
+                let p2 = normal * d_y;
+                va.x -= inv_ma * (p1.x + p2.x);
+                va.y -= inv_ma * (p1.y + p2.y);
+                wa -= inv_ia
+                    * (cp1_r_a.x * p1.y - cp1_r_a.y * p1.x + cp2_r_a.x * p2.y - cp2_r_a.y * p2.x);
+                vb.x += inv_mb * (p1.x + p2.x);
+                vb.y += inv_mb * (p1.y + p2.y);
+                wb += inv_ib
+                    * (cp1_r_b.x * p1.y - cp1_r_b.y * p1.x + cp2_r_b.x * p2.y - cp2_r_b.y * p2.x);
+                c.points[0].normal_impulse = x_x;
+                c.points[1].normal_impulse = x_y;
+            }
         }
+        self.bodies[a].vel = va;
+        self.bodies[a].ang_vel = wa;
+        self.bodies[b].vel = vb;
+        self.bodies[b].ang_vel = wb;
     }
 
     fn solve_contact_position(&mut self, ci: usize, baumgarte: f64) -> f64 {
@@ -2565,8 +2594,46 @@ impl World {
                 rj.motor_impulse = motor_impulse;
             }
             JointRef::Prismatic(idx) => {
-                let j = self.prismatic_joints[idx];
-                let (ai, bi) = (j.a, j.b);
+                let (
+                    ai,
+                    bi,
+                    axis,
+                    perp,
+                    a1,
+                    a2,
+                    s1,
+                    s2,
+                    motor_mass,
+                    motor_speed,
+                    max_motor_force,
+                    enable_motor,
+                    enable_limit,
+                    limit_state,
+                    k_mat,
+                    mut impulse,
+                    mut motor_impulse,
+                ) = {
+                    let j = &self.prismatic_joints[idx];
+                    (
+                        j.a,
+                        j.b,
+                        j.axis,
+                        j.perp,
+                        j.a1,
+                        j.a2,
+                        j.s1,
+                        j.s2,
+                        j.motor_mass,
+                        j.motor_speed,
+                        j.max_motor_force,
+                        j.enable_motor,
+                        j.enable_limit,
+                        j.limit_state,
+                        j.k,
+                        j.impulse,
+                        j.motor_impulse,
+                    )
+                };
                 let mut v1 = self.bodies[ai].vel;
                 let mut w1 = self.bodies[ai].ang_vel;
                 let mut v2 = self.bodies[bi].vel;
@@ -2575,21 +2642,17 @@ impl World {
                 let m2 = self.bodies[bi].inv_mass;
                 let i1 = self.bodies[ai].inv_inertia;
                 let i2 = self.bodies[bi].inv_inertia;
-                let axis = j.axis;
-                let perp = j.perp;
-                let mut motor_impulse = j.motor_impulse;
-                if j.enable_motor && j.limit_state != LimitState::Equal {
-                    let cdot =
-                        axis.x * (v2.x - v1.x) + axis.y * (v2.y - v1.y) + j.a2 * w2 - j.a1 * w1;
-                    let impulse = j.motor_mass * (j.motor_speed - cdot);
+                if enable_motor && limit_state != LimitState::Equal {
+                    let cdot = axis.x * (v2.x - v1.x) + axis.y * (v2.y - v1.y) + a2 * w2 - a1 * w1;
+                    let impulse = motor_mass * (motor_speed - cdot);
                     let old_impulse = motor_impulse;
-                    let max_impulse = dt * j.max_motor_force;
+                    let max_impulse = dt * max_motor_force;
                     motor_impulse = (motor_impulse + impulse).clamp(-max_impulse, max_impulse);
                     let delta = motor_impulse - old_impulse;
                     let px = delta * axis.x;
                     let py = delta * axis.y;
-                    let l1 = delta * j.a1;
-                    let l2 = delta * j.a2;
+                    let l1 = delta * a1;
+                    let l2 = delta * a2;
                     v1.x -= m1 * px;
                     v1.y -= m1 * py;
                     w1 -= i1 * l1;
@@ -2597,27 +2660,24 @@ impl World {
                     v2.y += m2 * py;
                     w2 += i2 * l2;
                 }
-                let cdot1x =
-                    perp.x * (v2.x - v1.x) + perp.y * (v2.y - v1.y) + j.s2 * w2 - j.s1 * w1;
+                let cdot1x = perp.x * (v2.x - v1.x) + perp.y * (v2.y - v1.y) + s2 * w2 - s1 * w1;
                 let cdot1y = w2 - w1;
-                let mut impulse = j.impulse;
-                if j.enable_limit && j.limit_state != LimitState::Inactive {
-                    let cdot2 =
-                        axis.x * (v2.x - v1.x) + axis.y * (v2.y - v1.y) + j.a2 * w2 - j.a1 * w1;
+                if enable_limit && limit_state != LimitState::Inactive {
+                    let cdot2 = axis.x * (v2.x - v1.x) + axis.y * (v2.y - v1.y) + a2 * w2 - a1 * w1;
                     let f1 = impulse;
-                    let df = solve_mat33(j.k, -cdot1x, -cdot1y, -cdot2);
+                    let df = solve_mat33(k_mat, -cdot1x, -cdot1y, -cdot2);
                     for k in 0..3 {
                         impulse[k] += df[k];
                     }
-                    if j.limit_state == LimitState::AtLower {
+                    if limit_state == LimitState::AtLower {
                         impulse[2] = impulse[2].max(0.0);
-                    } else if j.limit_state == LimitState::AtUpper {
+                    } else if limit_state == LimitState::AtUpper {
                         impulse[2] = impulse[2].min(0.0);
                     }
-                    let bx = -cdot1x - (impulse[2] - f1[2]) * j.k[0][2];
-                    let by = -cdot1y - (impulse[2] - f1[2]) * j.k[1][2];
+                    let bx = -cdot1x - (impulse[2] - f1[2]) * k_mat[0][2];
+                    let by = -cdot1y - (impulse[2] - f1[2]) * k_mat[1][2];
                     let (mut fx, mut fy) =
-                        solve_mat22(j.k[0][0], j.k[0][1], j.k[1][0], j.k[1][1], bx, by);
+                        solve_mat22(k_mat[0][0], k_mat[0][1], k_mat[1][0], k_mat[1][1], bx, by);
                     fx += f1[0];
                     fy += f1[1];
                     impulse[0] = fx;
@@ -2627,8 +2687,8 @@ impl World {
                     let dfz = impulse[2] - f1[2];
                     let px = dfx * perp.x + dfz * axis.x;
                     let py = dfx * perp.y + dfz * axis.y;
-                    let l1 = dfx * j.s1 + dfy + dfz * j.a1;
-                    let l2 = dfx * j.s2 + dfy + dfz * j.a2;
+                    let l1 = dfx * s1 + dfy + dfz * a1;
+                    let l2 = dfx * s2 + dfy + dfz * a2;
                     v1.x -= m1 * px;
                     v1.y -= m1 * py;
                     w1 -= i1 * l1;
@@ -2636,14 +2696,20 @@ impl World {
                     v2.y += m2 * py;
                     w2 += i2 * l2;
                 } else {
-                    let (dfx, dfy) =
-                        solve_mat22(j.k[0][0], j.k[0][1], j.k[1][0], j.k[1][1], -cdot1x, -cdot1y);
+                    let (dfx, dfy) = solve_mat22(
+                        k_mat[0][0],
+                        k_mat[0][1],
+                        k_mat[1][0],
+                        k_mat[1][1],
+                        -cdot1x,
+                        -cdot1y,
+                    );
                     impulse[0] += dfx;
                     impulse[1] += dfy;
                     let px = dfx * perp.x;
                     let py = dfx * perp.y;
-                    let l1 = dfx * j.s1 + dfy;
-                    let l2 = dfx * j.s2 + dfy;
+                    let l1 = dfx * s1 + dfy;
+                    let l2 = dfx * s2 + dfy;
                     v1.x -= m1 * px;
                     v1.y -= m1 * py;
                     w1 -= i1 * l1;
@@ -2664,27 +2730,20 @@ impl World {
                 rj.motor_impulse = motor_impulse;
             }
             JointRef::Distance(idx) => {
-                let j = self.distance_joints[idx];
-                let ai = j.a;
-                let ab = j.b;
-                let r1 = self.bodies[ai]
-                    .trig
-                    .rot(j.local_a - self.bodies[ai].local_center);
-                let r2 = match ab {
-                    Some(b) => self.bodies[b]
-                        .trig
-                        .rot(j.local_b - self.bodies[b].local_center),
-                    None => V2::default(),
+                let (ai, ab, r1, r2, u, mass, gamma, bias, old_impulse) = {
+                    let j = &self.distance_joints[idx];
+                    (
+                        j.a, j.b, j.r_a, j.r_b, j.u, j.mass, j.gamma, j.bias, j.impulse,
+                    )
                 };
                 let v1 = self.bodies[ai].vel + V2::cross_sv(self.bodies[ai].ang_vel, r1);
                 let v2 = match ab {
                     Some(b) => self.bodies[b].vel + V2::cross_sv(self.bodies[b].ang_vel, r2),
                     None => V2::default(),
                 };
-                let u = j.u;
                 let cdot = u.dot(v2 - v1);
-                let impulse = -j.mass * (cdot + j.bias + j.gamma * j.impulse);
-                let new_impulse = j.impulse + impulse;
+                let impulse = -mass * (cdot + bias + gamma * old_impulse);
+                let new_impulse = old_impulse + impulse;
                 self.distance_joints[idx].impulse = new_impulse;
                 let p = u * impulse;
                 if self.bodies[ai].kind == BodyKind::Dynamic {

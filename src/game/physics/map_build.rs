@@ -313,6 +313,8 @@ pub fn build_physics(map: &MapFile) -> MapPhysics {
                     impulse: 0.0,
                     is_grapple: false,
                     u: V2::default(),
+                    r_a: V2::default(),
+                    r_b: V2::default(),
                     mass: 0.0,
                     gamma: 0.0,
                     bias: 0.0,

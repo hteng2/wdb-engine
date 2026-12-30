@@ -60,14 +60,21 @@ each task; report benchmarked performance every 5th task.
     - Parity: full `cargo test` + JS long-parity pass.
     - Further trig reduction in body/geometry paths split into new task 13.
 
+- [x] **6. Trim solver/joint velocity overhead.**
+    - Cached distance-joint world anchor offsets (`r_a`/`r_b`) during velocity
+      initialization so velocity iterations no longer recompute them.
+    - Stopped copying full prismatic/distance joint structs during velocity
+      solves; read only the needed fields.
+    - Borrowed solver contacts in place and avoided copying the two
+      `SolverPoint`s for two-point normal solves in `solve_contact_velocity`.
+    - 20-iteration stat run: cycles 5.5697B → 5.2295B (**−6.1%**); instructions
+      15.688B → 15.629B (**−0.4%**). `solve_contact_velocity` 1.98% → 1.76%;
+      `solve_joint_velocity` 1.33% → below 1.5%; `init_joint_velocities` 0.81%
+      → below 1.5% (residual `build_islands_into` split into new task 17).
+    - Parity: full `cargo test` + `work/check_replays.sh` (all 21 replays match).
+
 ## Open tasks
 
-- [ ] **6. Trim solver/island overhead.** `build_islands_into`,
-      `solve_contact_velocity`, `solve_joint_velocity`, joint velocity init
-      (~6–7% total). - Attempted: rewrote `solve_contact_velocity` around local point copies;
-      regressed ~2% cycles and was reverted (kept `Copy` on solver/manifold
-      points). Remaining work: `build_islands_into` ~2.0%,
-      `solve_contact_velocity` ~1.8%, joint velocity paths ~1–2%.
 - [ ] **7. Reduce allocator churn and state copies.** `memmove` ~2.4%,
       malloc/free ~2%, remaining state/world copies.
 - [x] **8. Optimize dynamic-tree rebuild/insertion (broadphase).** - Specialized `DynamicTree::insert_leaf` with const-generic margin
@@ -97,20 +104,20 @@ each task; report benchmarked performance every 5th task.
 - [ ] **16. Investigate `step_typed` hot loop details.** `step_typed` is still
       ~11.9% with `step_with_begin` closure ~3.3%; use line-level attribution to
       split per-disc parsing, joint setup, contact callbacks, and state writeback.
+- [ ] **17. Optimize island building.** `build_islands_into` ~2.3%; reduce
+      adjacency/vector-push overhead while preserving expansion order.
 
-## Latest profile snapshot (after task 9)
+## Latest profile snapshot (after task 6)
 
-- 23,633 samples, ~~8.266B instructions for 10-iteration stat run; cycles are
-  noisy (~~±2%) between runs, use instructions and relative symbol shares.
-- Cumulative instructions: 8.311B (after task 5) → 8.266B.
-- Top symbols: `step_typed` 11.90%, `solve_contact_position` 6.28%,
-  `insert_leaf::<false,true>` 6.14%, `detect_contacts` 5.57%,
-  `rebuild` 5.19%, `solve_joint_position` 4.66%,
-  `synchronize_body` 4.19%, `find_new_contacts` 4.16%,
-  `compute_toi_pair` 4.11%, `__sincos_fma` 3.77%,
-  `step_with_begin` closure 3.31%, `distance_gjk` 2.54%,
-  `memmove` 2.47%, `build_islands_into` 2.23%,
-  `solve_contact_velocity` 1.89%
+- 20-iteration stat run: 5.2295B cycles, 15.629B instructions (was 5.5697B /
+  15.688B before task 6); cycles fluctuate, prefer instructions and relative
+  symbol shares.
+- Top symbols: `step_typed` 11.57%, `solve_contact_position` 6.51%,
+  `insert_leaf::<false,true>` 6.10%, `detect_contacts` 6.03%,
+  `rebuild` 5.25%, `find_new_contacts` 4.31%, `solve_joint_position` 4.30%,
+  `compute_toi_pair` 4.22%, `synchronize_body` 3.97%, `__sincos_fma` 3.52%,
+  `step_with_begin` closure 3.27%, `distance_gjk` 2.83%, `memmove` 2.32%,
+  `build_islands_into` 2.29%, `solve_contact_velocity` 1.76%
 
 ## Validation checklist per task
 

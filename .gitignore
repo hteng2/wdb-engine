@@ -1,5 +1,5 @@
 /target/
-/perf*.data
+/perf*.data*
 *.swp
 *~
 .DS_Store

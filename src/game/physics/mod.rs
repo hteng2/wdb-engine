@@ -1010,6 +1010,9 @@ pub struct DistanceJoint {
     pub is_grapple: bool,
     /// Cached solver values from `InitVelocityConstraints`.
     pub u: V2,
+    /// World-space anchor offsets on A/B, cached for the velocity iterations.
+    pub r_a: V2,
+    pub r_b: V2,
     pub mass: f64,
     pub gamma: f64,
     pub bias: f64,

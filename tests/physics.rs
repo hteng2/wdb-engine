@@ -113,6 +113,8 @@ fn distance_joint_constrains() {
         impulse: 0.0,
         is_grapple: false,
         u: V2::default(),
+        r_a: V2::default(),
+        r_b: V2::default(),
         mass: 0.0,
         gamma: 0.0,
         bias: 0.0,
@@ -181,7 +183,6 @@ fn decodes_real_map_and_builds_physics() {
     let mp = build_physics(&map);
     assert!(!mp.world.bodies.is_empty());
 }
-
 
 #[test]
 fn draw_order_matches_reference_bro_reversal() {
