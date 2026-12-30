@@ -71,6 +71,12 @@ equality on every replay frame. Profile with callgrind on one 1v2 replay
       forces and mapping slots. Replay 393347: `step_typed` 34.64M -> 33.91M
       instructions (-2.1%); total 50.27M -> 49.54M (-1.45%); all 21 replays
       bit-identical.
+- [x] **V2-8. SSE2 dynamic-tree insertion center math.** Keep doubled
+      AABB centers (`lo + hi`) packed as two f64 lanes on x86_64 and compute
+      the L1 insertion norms with packed add/sub/abs while preserving the
+      scalar operation order. Replay 393347: `insert_leaf_impl::<false, true>`
+      3.35M -> 3.14M instructions (-6.3%); step loop 28.50M -> 28.24M
+      (-0.89%); total 49.54M -> 49.28M (-0.51%); all 21 replays bit-identical.
 - [ ] Remove remaining duplicate map-descriptor/state work between
       `CompiledMap`, `MapRuntime`, and `V2State` where it is not observable.
 - [ ] Optimize dynamic-tree rebuild/query while preserving exact DFS discovery

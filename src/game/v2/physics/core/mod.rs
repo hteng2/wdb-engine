@@ -1526,6 +1526,7 @@ impl BroadAabb {
             && other.hi.x <= self.hi.x
             && other.hi.y <= self.hi.y
     }
+    #[cfg(not(target_arch = "x86_64"))]
     #[inline]
     fn center_sum(&self) -> V2 {
         V2::new(self.lo.x + self.hi.x, self.lo.y + self.hi.y)
@@ -1544,6 +1545,64 @@ impl BroadAabb {
             return false;
         }
         true
+    }
+}
+
+/// Doubled AABB center (`lo + hi`) used by dynamic-tree insertion. On x86_64
+/// the two lanes are kept packed so center sums and L1 norms take packed
+/// adds/subs/abs while preserving the exact scalar operation order.
+#[derive(Clone, Copy)]
+struct CenterSum {
+    #[cfg(target_arch = "x86_64")]
+    v: std::arch::x86_64::__m128d,
+    #[cfg(not(target_arch = "x86_64"))]
+    v: V2,
+}
+
+impl CenterSum {
+    #[inline(always)]
+    fn of(aabb: &BroadAabb) -> Self {
+        #[cfg(target_arch = "x86_64")]
+        {
+            use std::arch::x86_64::*;
+            unsafe {
+                let lo = _mm_set_pd(aabb.lo.y, aabb.lo.x);
+                let hi = _mm_set_pd(aabb.hi.y, aabb.hi.x);
+                Self {
+                    v: _mm_add_pd(lo, hi),
+                }
+            }
+        }
+        #[cfg(not(target_arch = "x86_64"))]
+        {
+            Self {
+                v: aabb.center_sum(),
+            }
+        }
+    }
+
+    /// `|dx| + |dy|` from this doubled center to `aabb`'s doubled center.
+    #[inline(always)]
+    fn l1_distance(&self, aabb: &BroadAabb) -> f64 {
+        #[cfg(target_arch = "x86_64")]
+        {
+            use std::arch::x86_64::*;
+            unsafe {
+                let lo = _mm_set_pd(aabb.lo.y, aabb.lo.x);
+                let hi = _mm_set_pd(aabb.hi.y, aabb.hi.x);
+                let other = _mm_add_pd(lo, hi);
+                let d = _mm_sub_pd(other, self.v);
+                let abs_mask = _mm_castsi128_pd(_mm_set1_epi64x(0x7fff_ffff_ffff_ffff));
+                let abs = _mm_and_pd(d, abs_mask);
+                let hi_lane = _mm_unpackhi_pd(abs, abs);
+                _mm_cvtsd_f64(_mm_add_sd(abs, hi_lane))
+            }
+        }
+        #[cfg(not(target_arch = "x86_64"))]
+        {
+            let c = aabb.center_sum();
+            (c.x - self.v.x).abs() + (c.y - self.v.y).abs()
+        }
     }
 }
 
@@ -1722,7 +1781,7 @@ impl DynamicTree {
             let base = self.nodes.as_ptr();
             // Doubled centers: scaling by 2 is exact and preserves every
             // subtraction/comparison bit-for-bit, while avoiding `/2` per node.
-            let center = (*base.add(leaf)).aabb.center_sum();
+            let center = CenterSum::of(&(*base.add(leaf)).aabb);
             if TRACK {
                 loop {
                     let node = &*base.add(sibling);
@@ -1731,10 +1790,8 @@ impl DynamicTree {
                         break;
                     }
                     let c2 = node.child2;
-                    let center1 = (*base.add(c1)).aabb.center_sum();
-                    let center2 = (*base.add(c2)).aabb.center_sum();
-                    let norm1 = (center1.x - center.x).abs() + (center1.y - center.y).abs();
-                    let norm2 = (center2.x - center.x).abs() + (center2.y - center.y).abs();
+                    let norm1 = center.l1_distance(&(*base.add(c1)).aabb);
+                    let norm2 = center.l1_distance(&(*base.add(c2)).aabb);
                     let margin = ((norm1 - norm2) * 0.5).abs();
                     if margin < min_margin {
                         min_margin = margin;
@@ -1749,10 +1806,8 @@ impl DynamicTree {
                         break;
                     }
                     let c2 = node.child2;
-                    let center1 = (*base.add(c1)).aabb.center_sum();
-                    let center2 = (*base.add(c2)).aabb.center_sum();
-                    let norm1 = (center1.x - center.x).abs() + (center1.y - center.y).abs();
-                    let norm2 = (center2.x - center.x).abs() + (center2.y - center.y).abs();
+                    let norm1 = center.l1_distance(&(*base.add(c1)).aabb);
+                    let norm2 = center.l1_distance(&(*base.add(c2)).aabb);
                     sibling = if norm1 < norm2 { c1 } else { c2 };
                 }
             }
