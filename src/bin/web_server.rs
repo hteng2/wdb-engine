@@ -10,7 +10,9 @@
 //!   --tps N            initial ticks per second (default 30)
 
 use bonk_game::game::map::MapFile;
-use bonk_game::game::simulation::{create_new_state, SimInput, Simulation};
+use bonk_game::game::simulation::{
+    create_new_state, FastSimulation, SimInput, SimState, Simulation,
+};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
@@ -106,6 +108,7 @@ struct Client {
 
 struct Shared {
     sim: Simulation,
+    fast: FastSimulation,
     map: Arc<MapFile>,
     initial: Value,
     gs: Value,
@@ -122,9 +125,11 @@ struct Shared {
 impl Shared {
     fn new(map: Arc<MapFile>, seed: WorldSeed, tps: f64) -> Self {
         let sim = Simulation::new(&seed.initial, &map, &seed.gs, &seed.admin);
+        let fast = FastSimulation::new(&seed.initial, &map, &seed.gs, &seed.admin);
         let map_view = map_view_from_initial(&seed.initial);
         Self {
             sim,
+            fast,
             map,
             initial: seed.initial,
             gs: seed.gs,
@@ -142,11 +147,11 @@ impl Shared {
     fn step_once(&mut self) {
         let input = SimInput::from_bits(self.input_bits);
         self.sim.step(&[Some(input)], &self.map);
+        self.fast.step(&[Some(input)], &self.map);
         self.tick += 1;
     }
 
-    fn compact_state(&self) -> Value {
-        let state = self.sim.state();
+    fn compact_state_of(state: &SimState) -> Value {
         let bodies: Vec<Value> = state
             .physics
             .bodies
@@ -202,11 +207,8 @@ impl Shared {
         msg.insert("tps".into(), Value::from(self.tps));
         msg.insert("paused".into(), Value::from(self.paused));
         msg.insert("inputBits".into(), Value::from(self.input_bits));
-        if let Value::Object(compact) = self.compact_state() {
-            for (k, v) in compact {
-                msg.insert(k, v);
-            }
-        }
+        msg.insert("exact".into(), Self::compact_state_of(self.sim.state()));
+        msg.insert("fast".into(), Self::compact_state_of(self.fast.state()));
         msg
     }
 
@@ -242,6 +244,7 @@ impl Shared {
 
     fn reset(&mut self) {
         self.sim = Simulation::new(&self.initial, &self.map, &self.gs, &self.admin);
+        self.fast = FastSimulation::new(&self.initial, &self.map, &self.gs, &self.admin);
         self.tick = 0;
         let text = self.state_message("state", true);
         self.broadcast(text);
@@ -362,6 +365,8 @@ impl ServerAssets {
             safe_trig: read_candidates(&["work/ref/SafeTrig.js"]),
             box2d: read_candidates(&["work/ref/Box2DModuleGJMod.js"]),
             alpha2: read_candidates(&[
+                "../client/builds/alpha2.test.js",
+                "client/builds/alpha2.test.js",
                 "../better-bonk-client/builds/alpha2.test.js",
                 "better-bonk-client/builds/alpha2.test.js",
             ]),

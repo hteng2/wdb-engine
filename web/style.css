@@ -80,16 +80,32 @@ body {
 #stage {
     flex: 1 1 auto;
     min-height: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    align-content: start;
+    gap: 8px;
+    padding: 8px;
+    overflow: auto;
 }
 
-#canvas {
-    width: min(100vw, calc((100vh - 45px) * 1.46));
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.panel-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #94a3b8;
+}
+
+.panel canvas {
+    width: 100%;
     height: auto;
-    max-height: 100%;
     display: block;
     background: #0f172a;
     border: 1px solid #1f2937;

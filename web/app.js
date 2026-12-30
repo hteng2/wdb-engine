@@ -1,8 +1,12 @@
 (function () {
     "use strict";
 
-    const canvas = document.getElementById("canvas");
-    const ctx = canvas.getContext("2d");
+    const canvasExact = document.getElementById("canvas-exact");
+    const ctxExact = canvasExact.getContext("2d");
+    const canvasFast = document.getElementById("canvas-fast");
+    const ctxFast = canvasFast.getContext("2d");
+    const canvasJs = document.getElementById("canvas-js");
+    const ctxJs = canvasJs.getContext("2d");
     const tpsInput = document.getElementById("tps");
     const pauseButton = document.getElementById("pause");
     const stepButton = document.getElementById("step");
@@ -17,7 +21,8 @@
     let ws = null;
     let connected = false;
     let mapData = null;
-    let stateData = { bodies: [], discs: [], projectiles: [] };
+    let exactState = { bodies: [], discs: [], projectiles: [] };
+    let fastState = { bodies: [], discs: [], projectiles: [] };
     let tick = 0;
     let tps = Number(tpsInput.value) || DEFAULT_TPS;
     let paused = false;
@@ -78,7 +83,7 @@
             tps.toFixed(tps % 1 === 0 ? 0 : 1) +
             " tps" +
             (paused ? " · paused" : " · running");
-        const player = stateData.discs.find(function (d) {
+        const player = exactState.discs.find(function (d) {
             return d;
         });
         grappleEl.textContent = player
@@ -97,9 +102,11 @@
         if (typeof msg.tps === "number") tps = msg.tps;
         if (typeof msg.paused === "boolean") paused = msg.paused;
         if (msg.map) mapData = msg.map;
-        if (msg.bodies) stateData.bodies = msg.bodies;
-        if (msg.discs) stateData.discs = msg.discs;
-        if (msg.projectiles) stateData.projectiles = msg.projectiles;
+        if (msg.exact) exactState = msg.exact;
+        if (msg.fast) fastState = msg.fast;
+        if (msg.bodies) exactState.bodies = msg.bodies;
+        if (msg.discs) exactState.discs = msg.discs;
+        if (msg.projectiles) exactState.projectiles = msg.projectiles;
         applyJsMessage(msg);
         updateToolbar();
         render();
@@ -367,7 +374,7 @@
         return team === 2 ? "#ef4444" : team === 3 ? "#3b82f6" : "#22c55e";
     }
 
-    function drawShape(shape, fill) {
+    function drawShape(ctx, shape, fill) {
         if (!shape || !shape.type) return;
         ctx.fillStyle = fill;
         if (
@@ -400,12 +407,12 @@
         }
     }
 
-    function drawMap(cache) {
+    function drawMap(ctx, cache, bodies) {
         // The reference renderer walks bro in reverse (last entry drawn first).
         for (let k = cache.bro.length - 1; k >= 0; k--) {
             const bi = cache.bro[k];
             const meta = cache.bodies[bi];
-            const transform = stateData.bodies[bi];
+            const transform = bodies[bi];
             if (!meta || !transform) continue;
             const angle = transform.length > 2 ? transform[2] : meta.a || 0;
             const fx = Array.isArray(meta.fx) ? meta.fx : [];
@@ -419,6 +426,7 @@
                 const shape = cache.shapes[fixture.sh];
                 if (!shape) continue;
                 drawShape(
+                    ctx,
                     shape,
                     cache.colors[fixtureIndex] || fixtureColor(fixture.f),
                 );
@@ -427,7 +435,7 @@
         }
     }
 
-    function drawDisc(disc, bodies) {
+    function drawDisc(ctx, disc, bodies) {
         const x = disc.x;
         const y = disc.y;
         const a = disc.a || 0;
@@ -482,17 +490,17 @@
         }
     }
 
-    function drawDiscs() {
-        const discs = Array.isArray(stateData.discs) ? stateData.discs : [];
-        const bodies = Array.isArray(stateData.bodies) ? stateData.bodies : [];
+    function drawDiscs(ctx, state) {
+        const discs = Array.isArray(state.discs) ? state.discs : [];
+        const bodies = Array.isArray(state.bodies) ? state.bodies : [];
         for (let i = 0; i < discs.length; i++) {
-            if (discs[i]) drawDisc(discs[i], bodies);
+            if (discs[i]) drawDisc(ctx, discs[i], bodies);
         }
     }
 
-    function drawProjectiles() {
-        const projectiles = Array.isArray(stateData.projectiles)
-            ? stateData.projectiles
+    function drawProjectiles(ctx, state) {
+        const projectiles = Array.isArray(state.projectiles)
+            ? state.projectiles
             : [];
         for (let i = 0; i < projectiles.length; i++) {
             const p = projectiles[i];
@@ -504,72 +512,101 @@
         }
     }
 
-    function drawJsOverlay(cache) {
+    function drawJsDisc(ctx, d) {
+        if (!d || typeof d.x !== "number" || typeof d.y !== "number") {
+            return;
+        }
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, 1.0, 0, Math.PI * 2);
+        ctx.fillStyle = teamColor(d.team);
+        ctx.fill();
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 0.12;
+        ctx.stroke();
+    }
+
+    function drawJsScene(ctx, cache) {
         if (
             !jsState ||
             !jsState.physics ||
             !Array.isArray(jsState.physics.bodies)
         ) {
-            return;
+            return false;
         }
-        ctx.globalAlpha = 0.5;
+        const transforms = jsState.physics.bodies.map(function (body) {
+            if (!body || !body.p) return null;
+            const p = Array.isArray(body.p) ? body.p : [body.p.x, body.p.y];
+            return [p[0], p[1], typeof body.a === "number" ? body.a : 0];
+        });
+        drawMap(ctx, cache, transforms);
+
         const discs = Array.isArray(jsState.discs) ? jsState.discs : [];
         for (let i = 0; i < discs.length; i++) {
-            const d = discs[i];
-            if (!d || typeof d.x !== "number" || typeof d.y !== "number") {
+            drawJsDisc(ctx, discs[i]);
+        }
+
+        const projectiles = Array.isArray(jsState.projectiles)
+            ? jsState.projectiles
+            : [];
+        for (let i = 0; i < projectiles.length; i++) {
+            const p = projectiles[i];
+            if (!p || typeof p.x !== "number" || typeof p.y !== "number") {
                 continue;
             }
             ctx.beginPath();
-            ctx.arc(d.x, d.y, 1.0, 0, Math.PI * 2);
-            ctx.fillStyle = teamColor(d.team);
+            ctx.arc(p.x, p.y, 0.35, 0, Math.PI * 2);
+            ctx.fillStyle = p.team === 2 ? "#fca5a5" : "#93c5fd";
             ctx.fill();
         }
-        const ball = cache.ball;
-        if (ball) {
-            const body = jsState.physics.bodies[ball.index];
-            if (body && body.p) {
-                const p = Array.isArray(body.p) ? body.p : [body.p.x, body.p.y];
-                ctx.save();
-                ctx.translate(p[0], p[1]);
-                ctx.rotate(typeof body.a === "number" ? body.a : 0);
-                ctx.beginPath();
-                ctx.arc(
-                    ball.center[0],
-                    ball.center[1],
-                    ball.radius,
-                    0,
-                    Math.PI * 2,
-                );
-                ctx.fillStyle = ball.color;
-                ctx.fill();
-                ctx.restore();
-            }
-        }
-        ctx.globalAlpha = 1;
+        return true;
     }
 
-    function render() {
-        const W = canvas.width;
-        const H = canvas.height;
+    function resetCanvas(ctx, canvas, label) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = "#0f172a";
-        ctx.fillRect(0, 0, W, H);
-
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
         if (!mapData) {
             ctx.fillStyle = "#64748b";
             ctx.font = "16px system-ui, sans-serif";
             ctx.fillText("Waiting for server…", 20, 30);
-            return;
+            return false;
         }
+        if (label) {
+            ctx.fillStyle = "#64748b";
+            ctx.font = "16px system-ui, sans-serif";
+            ctx.fillText(label, 20, 30);
+            return false;
+        }
+        return true;
+    }
 
-        const cache = getMapCache();
+    function renderSim(ctx, canvas, state, cache) {
+        if (!resetCanvas(ctx, canvas)) return;
         // State coordinates are (map_pixels + (365, 250)) / ppm, so multiplying by
         // ppm maps directly to the 730x500 canvas in screen pixels.
         ctx.setTransform(cache.ppm, 0, 0, cache.ppm, 0, 0);
-        drawMap(cache);
-        drawDiscs();
-        drawProjectiles();
-        drawJsOverlay(cache);
+        drawMap(ctx, cache, state.bodies);
+        drawDiscs(ctx, state);
+        drawProjectiles(ctx, state);
+    }
+
+    function renderJs(ctx, canvas, cache) {
+        if (!resetCanvas(ctx, canvas)) return;
+        ctx.setTransform(cache.ppm, 0, 0, cache.ppm, 0, 0);
+        if (!drawJsScene(ctx, cache)) {
+            resetCanvas(
+                ctx,
+                canvas,
+                jsEngine ? "Waiting for JS engine…" : "Loading JS engine…",
+            );
+        }
+    }
+
+    function render() {
+        const cache = mapData ? getMapCache() : null;
+        renderSim(ctxExact, canvasExact, exactState, cache);
+        renderSim(ctxFast, canvasFast, fastState, cache);
+        renderJs(ctxJs, canvasJs, cache);
     }
 
     // -----------------------------------------------------------------------
