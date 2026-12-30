@@ -8,7 +8,7 @@ use serde_json::Value;
 
 /// Public V2 simulation handle.
 ///
-/// The API intentionally mirrors `Simulation`: callers can swap engines without
+/// The API intentionally mirrors `V1Simulation`: callers can swap engines without
 /// changing their harness, while the internal crate boundary stays V2-owned.
 pub struct V2Simulation {
     engine: V2Engine,

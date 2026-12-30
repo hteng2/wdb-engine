@@ -4,14 +4,13 @@
 (`createNewState` + `step`) and the Box2D-style physics engine it depends on.
 It exposes two simulation engines with the same state format and API:
 
-- **Exact engine** (`Simulation`, plus the stateless `step_in_place_cached`):
+- **V1 engine** (`V1Simulation`, plus the stateless `step_in_place_cached`):
   reproduces the reference engine's operation order and floating-point behavior,
   aiming for bit-identical states and matching the reference JS engine in the
   parity harnesses.
-- **Fast engine** (`FastSimulation`, or `Simulation::set_fast_contacts(true)`):
-  shares the same simulation core but swaps in WDB-oriented broadphase and
-  continuous-collision (TOI) fast paths and a few tolerance-based shortcuts.
-  This intentionally trades tiny floating-point differences for throughput.
+- **V2 engine** (`V2Simulation`): independent second-generation engine with its
+  own compiled map, typed state, physics core, and tick pipeline. It is
+  bit-identical to V1 and replaces the former fast engine.
 
 ## Layering
 
@@ -74,15 +73,16 @@ One tick (`step_typed` in `step_core.rs`) roughly does:
 
 ## Engine pipelines
 
-Both engines are the same simulation code from state decoding through solver
-write-back; they diverge only in how the physics step selects contacts and
-solves TOI, plus a few fast-only numeric shortcuts.
+V1 and V2 implement the same reference tick contract from state decoding
+through solver write-back. V1 uses the shared `physics`/`simulation` modules;
+V2 has an independent compiled-map/state/physics pipeline under `src/game/v2/`.
+Both must preserve discovery order, solver ordering, and arithmetic order.
 
 ```mermaid
 flowchart TD
     A[Input state + inputs] --> B[step_typed orchestrates the tick]
-    B --> B1[Decode SimState / discs / cap marks]
-    B1 --> C[Reuse persistent World or rebuild bodies in reference order]
+    B --> B1[Decode typed state / discs / cap marks]
+    B1 --> C[Reuse map bodies or rebuild bodies in reference order]
     C --> D[Apply gameplay inputs, forces, joints]
     D --> E[Broadphase + contact detection / narrowphase]
     E --> F[BeginContact effects]
@@ -98,26 +98,18 @@ Shared pipeline stages:
 
 1. **State decode** — both read the typed state, inputs, stamina, grapple and
    cap-zone marks identically.
-2. **World construction** — both rebuild or reuse the persistent `World` with
-   the same body ordering, fixture layout and cached map data.
-3. **Broadphase + narrowphase** — the exact engine rebuilds or reuses the
-   reference dynamic tree and queries it in DFS order. The fast engine uses a
-   flat fat-AABB scan and precomputed `FixedPairs`/`map_fixed` candidate groups,
-   falling back to a tree query only when multiple candidates overlap to keep
-   discovery order.
+2. **World construction** — both rebuild or reuse map/disc bodies with the
+   same body ordering, fixture layout and compiled map data.
+3. **Broadphase + narrowphase** — both preserve reference dynamic-tree query
+   discovery order and Box2D narrowphase manifold semantics.
 4. **Velocity solve** — identical islands, contact ordering, joints and
-   iteration logic, except fast mode forces `2`/`6` iterations and may skip
-   negligible-angle trig refreshes.
+   iteration logic.
 5. **Position integration + correction** — identical Box2D clamps, Baumgarte
    correction and early exit.
-6. **TOI** — the exact engine runs the full GJK/TOI root find for every
-   continuous candidate. The fast engine first applies a swept-distance reject
-   and locks rotation for non-rotating sweeps, then runs the same event loop.
-   Both synchronize the broadphase and call `find_new_contacts` before the TOI
-   loop.
+6. **TOI** — both preserve the reference GJK/TOI event loop, including the
+   broadphase synchronization and `find_new_contacts` pass before the loop.
 7. **Write-back and reset** — identical gameplay events and state write-back;
-   fast mode preserves the persistent `World` across round resets while exact
-   mode starts with a fresh world.
+   round resets rebuild reference state from the map defaults.
 
 ## Persistent simulation and caching
 
@@ -141,7 +133,7 @@ Shared pipeline stages:
 - **`goal_cap_pairs`** and `map_fixed` candidate lists built once per map
   layout.
 
-`Simulation` owns `SimState`, `StepCache`, the original JSON `template`,
+`V1Simulation` owns `SimState`, `StepCache`, the current JSON `template`,
 captured `game_settings`/`admin`, and a `Fresh` marker so `to_value()` can
 return the unmodified template before any step or after a round reset. It also
 allows `to_value()` to keep unknown JSON keys and key order from the template.
@@ -150,9 +142,9 @@ allows `to_value()` to keep unknown JSON keys and key order from the template.
 (no discs/projectiles/shrink shapes/`fte`, only LPJ joints); it returns `None`
 for unsupported states so callers fall back to the generic simulator.
 
-## Exact engine
+## V1 engine
 
-The exact engine is defined by reproducing **how** the reference computes, not
+The V1 engine is defined by reproducing **how** the reference computes, not
 just what it computes.
 
 ### Operation-order parity
@@ -178,7 +170,7 @@ just what it computes.
 
 The reference uses a dynamic AABB tree rebuilt each tick, with fixtures
 inserted in creation order and moved proxies causing the usual
-`UpdatePairs`/`FindNewContacts` queries. The exact engine reproduces that
+`UpdatePairs`/`FindNewContacts` queries. The V1 engine reproduces that
 tree, including:
 
 - a topology cache (`TreeCache`) that reuses the last tree when a perturbation
@@ -210,105 +202,30 @@ Continuous collision is the most parity-sensitive subsystem:
 - Post-solve impulses are emitted in solver call order because they drive cam
   shake, grapple cancellation and death effects.
 
-## Fast engine
+## V2 engine
 
-The fast engine is the same simulation and physics code with `fast_contacts`
-enabled (`FastSimulation` or `Simulation::set_fast_contacts(true)`). It shares
-state handling, narrowphase formulas, solver, joints, gameplay rules and round
-resets; it changes only performance-sensitive selection and a few numeric
-shortcuts.
+`V2Simulation` is the independent second-generation engine under `src/game/v2/`.
+It owns its compiled map, typed state, physics core, gameplay pipeline, and
+reset lifecycle, while observing the same reference semantics and ordering
+rules as V1. Map physics is compiled from the initial serialized state payload
+so states whose fixture flags differ from the local map file still match V1.
 
-### Where the mode is plumbed
+V2 is bit-identical to V1 on the checked replay corpus, excluding the
+visual-only `shk` screen-shake field in replay databases. Design invariants and
+the optimization plan live in `docs/V2_ENGINE.md` and
+`.agents/optimization.md`.
 
-- `step_core::step_typed` sets `world.fast_contacts`, `Body::fast_mode`, and
-  selects fast-path behavior at several points. It also resets solver
-  iterations to the reference defaults (`2` velocity / `6` position), even if
-  `pq == 2` requested 15/15.
-- `FastSimulation` is a thin wrapper that calls
-  `Simulation::set_fast_contacts(true)`.
-- On a round reset, the fast path keeps the `World` in the cache so its
-  reusable buffers survive; the exact path replaces it with a fresh default
-  world.
+## V1 vs V2 summary
 
-### Broadphase
+| Aspect       | V1 (`V1Simulation`)                        | V2 (`V2Simulation`)                            |
+| ------------ | ------------------------------------------ | ---------------------------------------------- |
+| Goal         | Reference bit-parity                       | Independent clean-room bit-parity engine       |
+| Map/physics  | Cached reference-order world + `StepCache` | Compiled map + independent physics core        |
+| State        | `SimState` typed overlay                   | `V2State` typed state + wire template          |
+| Parity       | Matches generic reference and JS harnesses | Bit-identical to V1 on replay/input-log parity |
+| Optimization | Shared reference pipeline                  | Own profile-driven optimizations               |
 
-Instead of the dynamic tree query during the per-tick contact pass:
-
-- **Flat fat-AABB linear scan** — `StepBroadphase` enters `flat` mode. Queries
-  iterate a flat array of proxy fat AABBs in ascending proxy order rather than
-  DFS-traversing the tree. Fat AABBs are kept tight (0.1 m margin) instead of
-  using the tree's displacement-expanded boxes, which keeps candidate sets
-  small for fast-moving discs.
-- **Precomputed candidate groups** — for a fixed map, `FixedPairs` enumerates
-  all physically possible fixture pairs whose bodies could collide (skipping
-  same-body, static-static, joint-disabled and filter-mismatched pairs) and
-  stores friction/restitution/death/allowed flags and factory orientation.
-  `map_fixed` does the same for the contiguous map-body block when discs are
-  present, fingerprinted so it is rebuilt if the layout changes.
-- **Direct candidate testing** — `detect_contacts_fixed` / the map-block path
-  test the candidate partners directly. Only when more than one partner
-  overlaps does it fall back to a broadphase query to reproduce reference
-  discovery order; the common zero/one-overlap cases avoid the query entirely.
-- **Cache-side prefiltering** — cap-zone and `FixedPairs`/`map_fixed`
-  candidate lists exclude impossible pairs (static/static, mask mismatch,
-  joint-disabled, filter-disallowed) when the cache is built, avoiding
-  per-tick overlap and filter work.
-
-Contact records, ordering and the dense fixture-pair matrix are still used, so
-filtering and manifold behavior remain aligned with the exact engine.
-
-### TOI accelerations
-
-- `solve_fast_toi` skips non-dynamic contacts early, adds a conservative
-  `fast_toi_swept_reject` test for centered circles against circles, static
-  boxes and other static shapes (swept-segment vs expanded AABB/circle), and
-  avoids the full GJK TOI query when the sweep cannot reach.
-- `compute_toi_pair_fast` uses `LOCK = true`: for non-rotating sweeps the start
-  rotation is reused for the whole root find instead of recomputing
-  `Rot::from_angle` per interpolated alpha, and cached body trig is accepted
-  within a small angle tolerance.
-- `synchronize_body` reuses `Body::trig` for the sweep-start rotation in fast
-  mode.
-- Even on the exact path, `compute_toi_pair` reuses `Body::trig` when the sweep
-  start angle bits match the current angle (bit-identical).
-
-### Trig and solver tolerances
-
-- `Body::sync_from_center` (and map-disc body refresh) skips recomputing
-  `Trig::from_angle` when the angle delta is below `1e-6` rad in fast mode.
-  Dynamic map floors and prismatic joints produce repeated sub-micro-radian
-  corrections; skipping those trig calls is measurable. The threshold is
-  sensitive: `1e-4` caused large drift and extra deaths.
-- Cached `lpj` joint trig (`LpjTrigCache`) reuses local axis/endpoint when the
-  input angle bits match, or within `1e-6` in fast mode.
-- Fast mode simplifies some per-contact work that gameplay does not consume
-  (`ContactInfo` carries only ids/death flags, `PostImpulse` omits normal/point
-  for visual effects, and disc mass updates use a simple density-ratio scaling
-  when the disc is a fixed-rotation centered circle).
-- Fast mode skips some per-contact game-side computations that only feed visual
-  shake when a disc is involved.
-
-These shortcuts are why the fast engine is not bit-exact: small angle changes
-may be absorbed without recomputing trig, and broadphase discovery internals
-differ, so floating-point trajectories can diverge slightly while staying
-within tolerance.
-
-## Exact vs fast summary
-
-| Aspect            | Exact (`Simulation`)                           | Fast (`FastSimulation`)                           |
-| ----------------- | ---------------------------------------------- | ------------------------------------------------- |
-| Goal              | Reference bit-parity                           | WDB throughput/accuracy tradeoff                  |
-| Broadphase        | Reference dynamic tree + cached topology       | Flat fat-AABB scan + precomputed candidate groups |
-| Contact table     | Dense fixture-pair matrix, ordered             | Same, with fast selection paths                   |
-| TOI root find     | Full GJK/TOI, exact trig                       | Swept-distance rejection + rotation lock          |
-| Trig updates      | Recompute on any angle change                  | Skip below `1e-6` rad                             |
-| Solver iterations | Map default `2`/`6`; `pq == 2` gives `15`/`15` | Forced `2`/`6`                                    |
-| Round reset       | Fresh `World`                                  | Reuse persistent `World` buffers                  |
-| Validation scope  | Reference parity tests/replays                 | Tuned for WDB, teams, grapple (`mo = "sp"`)       |
-
-Measured on the replay set, the exact engine is ~54–81× faster than the JS
-reference and fast is ~74–127× faster; fast is roughly 1.4–1.6× faster than
-exact overall. Accuracy on the WDB replay is roughly 0.1 px maximum position
-drift for fast vs exact with matching death timing, while all 60-tick rewind
-windows stay well within 10 px. Benchmark and machine details are in the
-`README.md`; optimization findings and pitfalls are in `.agents/NOTES.md`.
+V2 replaces the former fast engine: tolerance-based divergence is not part of
+V2. Both engines preserve exact canonical state output; replay parity checks
+ignore only the visual-only `shk` field. Benchmark and machine details are in
+`README.md`; optimization findings are in `.agents/optimization.md`.

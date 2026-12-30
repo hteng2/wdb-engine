@@ -24,7 +24,7 @@ src/
     │   ├── init.rs           createNewState
     │   ├── state.rs          typed SimState + JSON boundary conversion
     │   ├── step_core.rs      typed per-tick simulation (no JSON in hot path)
-    │   ├── runtime.rs        persistent Simulation + round reset driver
+    │   ├── runtime.rs        persistent V1Simulation + round reset driver
     │   ├── step.rs           shared runtime structs + serialized-state adapter
     │   ├── rays.rs           ray helpers
     │   ├── typed.rs          typed persistent map-only simulator (MapSim)
@@ -38,15 +38,14 @@ src/
         └── physics/          independent copy of physics core + scaffolding
 benches/
 ├── bonk_bench.rs             WDB simulation benchmark
-├── fast_mismatch.rs          exact vs fast accuracy/throughput comparison
-├── replay_bench.rs           replay accuracy + throughput check
+├── replay_bench.rs           replay V1/V2 and generic parity check
 ├── replay_throughput.rs      replay throughput grouped by team size
 └── state_roundtrip.rs        state Value translation/step/output throughput
 tests/
 ├── physics.rs                physics engine integration tests
 ├── refcheck.rs               reference metric assertions
 ├── simulation.rs             simulation parity / scenario tests
-└── v2.rs                     V2 differential tests against exact
+└── v2.rs                     V2 differential tests against V1
 examples/
 └── long_parity.rs            checkpoint parity checker
 work/                         JS reference harnesses, checkpoints, map fixtures
@@ -71,8 +70,8 @@ player. The browser talks to the engine over `/ws` (WebSocket):
 - **F** action 1, **D** action 2
 - Toolbar: ticks/sec, pause/continue, step forward, reset state
 
-The page also runs the JS reference engine in lockstep with the Rust engine and
-overlays its player and Deathball at 50% opacity for visual parity checks.
+The server runs V1 and V2 in lockstep and the page overlays V2 on V1 at 50%
+opacity for visual parity checks.
 
 Starts at 30 ticks/sec.
 
@@ -105,14 +104,16 @@ cargo bench --offline --bench bonk_bench -- --player-suite
 cargo bench --offline --bench bonk_bench -- --blue 2 --red 2 --ticks 120000 --allocs
 ```
 
-Replay benchmarks read the replays in `replays/`:
+Replays are organized under `replays/<x>v<y>/` by unordered team size
+(blue = team 3, red = team 2), e.g. `replays/2v3/`. Replay benchmarks and
+parity scripts scan these folders recursively.
 
 ```sh
-# accuracy (exact vs generic reference, fast vs exact) on one replay
+# parity (V1 vs V2, optionally V1 vs generic reference) on one replay
 cargo bench --offline --bench replay_bench -- \
-    --replay replays/bonkverse-replay-6-392871.json
+    --replay replays/2v2/bonkverse-replay-5-620409.json --check all
 
-# throughput grouped by team size for exact, fast, and V2
+# throughput grouped by team size for V1 and V2
 cargo bench --offline --bench replay_throughput -- --engine all --iters 10
 cargo bench --offline --bench replay_throughput -- --engine v2 --iters 10
 
@@ -122,12 +123,6 @@ cargo bench --offline --bench state_roundtrip -- --engine all --iters 10
 # optional Value serialization: final state or every tick
 cargo bench --offline --bench state_roundtrip -- --engine all --output final --iters 5
 cargo bench --offline --bench state_roundtrip -- --engine all --output each --iters 5
-
-# exact vs fast accuracy and throughput on synthetic rounds
-cargo bench --offline --bench fast_mismatch -- \
-    --blue 2 --red 2 --rounds 5 --round-ticks 80 --frames 80 \
-    --windows 16 --horizon 60 --speed-ticks 120000 --speed-engine both \
-    --mode sp --hold-grapple
 ```
 
 Reference JS engine benchmarks (Node; warmup is built in because V8 tiers up):
@@ -142,34 +137,29 @@ node work/bench_js_replays.js --iters 10
 
 ## Performance
 
-Replay throughput on the 21 unique replays in `replays/`, measured with 10
-timed iterations per replay after warmup (`replay_throughput --iters 10` and
-`bench_js_replays.js --iters 10`) on the development machine. Wall-clock
-throughput varies with hardware and thermal state; use these numbers for
-relative comparisons rather than absolute guarantees.
+The table below is retained from the earlier 21-replay subset as a historical
+reference; `replays/` now contains the filtered 9,647-replay dataset. Re-run
+`replay_throughput --engine all --iters 10` for current V1/V2 numbers.
 
-| Team size | Replays | Frames | JS (ticks/s) | Exact (ticks/s) | Fast (ticks/s) | Exact vs JS | Fast vs JS |
-| --------- | ------: | -----: | -----------: | --------------: | -------------: | ----------: | ---------: |
-| 1v1       |       1 |    450 |        3,746 |         303,033 |        475,444 |         81× |       127× |
-| 1v2       |       1 |    437 |        3,689 |         292,966 |        438,180 |         79× |       119× |
-| 2v2       |       2 |    900 |        3,428 |         240,333 |        381,560 |         70× |       111× |
-| 2v3       |       8 |  3,354 |        3,139 |         195,133 |        275,946 |         62× |        88× |
-| 3v3       |       9 |  3,683 |        2,810 |         150,989 |        207,559 |         54× |        74× |
+| Team size | Replays | Frames | JS (ticks/s) | V1 (ticks/s) | V1 vs JS |
+| --------- | ------: | -----: | -----------: | -----------: | -------: |
+| 1v1       |       1 |    450 |        3,746 |      303,033 |      81× |
+| 1v2       |       1 |    437 |        3,689 |      292,966 |      79× |
+| 2v2       |       2 |    900 |        3,428 |      240,333 |      70× |
+| 2v3       |       8 |  3,354 |        3,139 |      195,133 |      62× |
+| 3v3       |       9 |  3,683 |        2,810 |      150,989 |      54× |
 
 - **JS** is the reference `GameState.step` running in Node/V8.
-- **Exact** (`Simulation`) is bit-identical to the generic reference port and
-  matches the reference JS engine in the parity harnesses.
-- **Fast** (`FastSimulation`) trades small floating-point differences for
-  speed (roughly 1.4–1.6× faster than exact on these replays) and is tuned for
-  WDB teams/grapple; see `.agents/NOTES.md` for accuracy details and caveats.
+- **V1** (`V1Simulation`) is the reference-compatible engine, bit-identical to
+  the generic reference port and matching the reference JS engine in the parity
+  harnesses.
 - **V2** (`V2Simulation`) is the independent second-generation engine with its
-  own compiled-map/runtime/state/physics modules. It is bit-identical to exact
-  on every replay frame; its baseline throughput currently matches exact, with
-  optimization work tracked separately in `.agents/optimization.md`.
+  own compiled-map/runtime/state/physics modules. It replaces the old fast
+  engine, is bit-identical to V1 on every checked replay frame (excluding the
+  visual-only `shk` screen-shake field), and optimization work is tracked in
+  `.agents/optimization.md`.
 
-Throughput decreases with player count in every engine, and the JS reference
-is roughly 50–130× slower than the Rust engines on these short replay
-workloads.
+Throughput decreases with player count in every engine.
 
 ## Parity
 
@@ -179,9 +169,9 @@ Run the full test suite (unit, physics, simulation, reference parity):
 cargo test --offline
 ```
 
-Replay parity across all unique replays in `replays/` (exact vs generic
-reference, plus exact vs V2 bit-identical every frame; generic ignores
-top-level `mm` map metadata):
+Replay parity uses the latest 20 replays per team-size folder against the
+generic reference port (ignoring top-level `mm` metadata and visual-only `shk`),
+and the full replay set for bit-identical V1 vs V2 comparisons (ignoring `shk`):
 
 ```sh
 work/check_replays.sh

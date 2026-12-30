@@ -3,12 +3,13 @@
 This crate exposes the reference-compatible bonk simulation through
 `bonk_game::game::simulation`. The unit of simulation is one serialized
 `GameState` (a `serde_json::Value`) plus one input object per player slot.
-There are two equivalent drivers:
+There are three equivalent drivers:
 
-- `Simulation` / `FastSimulation` — persistent typed driver, no JSON in the hot
-  loop; use this for rollouts and benchmarks.
+- `V1Simulation` — persistent typed reference-compatible driver, no JSON in the
+  hot loop; use this for rollouts and benchmarks.
 - `V2Simulation` — persistent second-generation engine with its own compiled
-  map, runtime, state, and physics modules; bit-identical to `Simulation`.
+  map, runtime, state, and physics modules; bit-identical to `V1Simulation`
+  (excluding the visual-only `shk` screen-shake field in replay databases).
 - `step_in_place_cached` — stateless JSON-state driver; use this when the
   caller already has a JSON state and wants to transform it one tick at a time.
 
@@ -20,25 +21,15 @@ function, just like the reference `GameState.step`.
 ## Entry points
 
 ```rust
-// Persistent exact engine
-Simulation::new(initial: &Value, map: &MapFile, game_settings: &Value, admin: &Value) -> Simulation
-sim.step(inputs: &[Option<SimInput>], map: &MapFile)
-sim.to_value() -> Value
-sim.state() -> &SimState
-sim.has_new_death() -> bool
-sim.restart()
-sim.set_fast_contacts(fast: bool)
-sim.is_fast_contacts() -> bool
+// Persistent V1 engine
+V1Simulation::new(initial: &Value, map: &MapFile, game_settings: &Value, admin: &Value) -> V1Simulation
+v1_sim.step(inputs: &[Option<SimInput>], map: &MapFile)
+v1_sim.to_value() -> Value
+v1_sim.state() -> &SimState
+v1_sim.has_new_death() -> bool
+v1_sim.restart()
 
-// Persistent fast engine (same API, fast broadphase/TOI enabled)
-FastSimulation::new(initial: &Value, map: &MapFile, game_settings: &Value, admin: &Value) -> FastSimulation
-fast_sim.step(inputs: &[Option<SimInput>], map: &MapFile)
-fast_sim.to_value() -> Value
-fast_sim.state() -> &SimState
-fast_sim.has_new_death() -> bool
-fast_sim.restart()
-
-// Persistent V2 engine (bit-identical to exact)
+// Persistent V2 engine (bit-identical to V1)
 V2Simulation::new(initial: &Value, map: &MapFile, game_settings: &Value, admin: &Value) -> V2Simulation
 v2_sim.step(inputs: &[Option<SimInput>], map: &MapFile)
 v2_sim.to_value() -> Value
@@ -46,7 +37,7 @@ v2_sim.state() -> &V2State
 v2_sim.has_new_death() -> bool
 v2_sim.restart()
 
-// Stateless JSON-state exact engine
+// Stateless JSON-state V1 engine
 step_in_place_cached(
     state_slot: &mut Value,
     inputs: &[Option<SimInput>],
@@ -306,7 +297,7 @@ Admin/player-membership update object. `{}` is the normal empty value.
 | `playersJoined` | optional array of objects `{ "id": integer, "t": integer }` | `id` is the player id; `t` is the **team id** (1 FFA, 2 red, 3 blue, 4 green, 5 yellow), not a timestamp. Each matching entry sets `state.players[id] = { "id": id, "team": t }` and resizes `scores` with a `0` entry for that id. |
 | `pc`            | optional integer                                            | Player count hint. `pc == 2` selects the reference special round-reset branch even if the finish timer is not zero.                                                                                                                 |
 
-`admin` is applied on **every** step. `Simulation::new`/`FastSimulation::new`
+`admin` is applied on **every** step. `V1Simulation::new`/`V2Simulation::new`
 capture `admin` at construction, so each tick sees the same admin object. If
 you have per-tick admin events, use `step_in_place_cached` (which takes
 `admin` per call) or construct a fresh simulation handle per change.
@@ -378,7 +369,7 @@ Important gameplay semantics:
 
 ```rust
 use bonk_game::game::map::MapFile;
-use bonk_game::game::simulation::{SimInput, Simulation};
+use bonk_game::game::simulation::{SimInput, V1Simulation};
 use serde_json::Value;
 use std::path::Path;
 
@@ -393,7 +384,7 @@ fn rollout_60(
     inputs: &[Vec<Option<SimInput>>],
 ) -> Vec<Value> {
     let map = MapFile::load(map_path).expect("load map");
-    let mut sim = Simulation::new(current_state, &map, game_settings, admin);
+    let mut sim = V1Simulation::new(current_state, &map, game_settings, admin);
 
     let mut states = Vec::with_capacity(60);
     for tick in 0..60 {
@@ -409,31 +400,28 @@ If you only need the final state, keep only the last `sim.to_value()`. If you
 need the typed state without converting the whole state to JSON, use
 `sim.state()` (`&SimState`).
 
-### Fast engine (accuracy/speed tradeoff)
+### V2 engine
 
 ```rust
-use bonk_game::game::simulation::FastSimulation;
+use bonk_game::game::v2::V2Simulation;
 
-let mut sim = FastSimulation::new(&current_state, &map, &game_settings, &admin);
+let mut sim = V2Simulation::new(&current_state, &map, &game_settings, &admin);
 for tick in 0..60 {
     sim.step(&inputs[tick], &map);
 }
 let final_state = sim.to_value();
 ```
 
-`Simulation::new(...)` followed by `sim.set_fast_contacts(true)` is equivalent.
-`FastSimulation` uses the WDB-oriented fast broadphase, fast TOI rotation lock
-and a fast-only trig tolerance. It is still the same simulation API and still
-handles round resets, but it is not bit-identical to the reference (currently
-about 0.1 px max position drift on the WDB replay, with matching death timing
-and all 60-tick rewind windows well inside 10 px). Use `Simulation` when
-bit-exact reference parity is required.
+`V2Simulation` is the independent second-generation engine. It compiles map
+physics from the starting state payload (just like V1) and produces canonical
+state bit-identical to V1, excluding the visual-only `shk` screen-shake field in
+replay databases.
 
-### Stateless JSON-state driver (exact engine)
+### Stateless JSON-state driver (V1 engine)
 
-If you are stepping a `Value` state and do not want to hold a `Simulation`
+If you are stepping a `Value` state and do not want to hold a `V1Simulation`
 handle, use `step_in_place_cached` with a reusable `StepCache`. This is the
-same exact engine as `Simulation`, just with JSON state at the boundary.
+same V1 engine as `V1Simulation`, just with JSON state at the boundary.
 
 ```rust
 use bonk_game::game::simulation::{step_in_place_cached, StepCache};
@@ -467,10 +455,8 @@ Notes:
   `MapFile` identity used to build it changes.
 - `step(&Value, ...)` is a convenience wrapper that clones the state;
   `step_in_place(&mut Value, ...)` allocates a fresh cache every call. Prefer
-  `step_in_place_cached` or the persistent `Simulation` driver.
-- `step_in_place_cached` always runs the exact engine (its underlying step
-  call uses `fast_contacts = false`). Use `FastSimulation` or
-  `Simulation::set_fast_contacts(true)` when you want the fast engine.
+  `step_in_place_cached` or the persistent `V1Simulation` driver.
+- `step_in_place_cached` runs the V1 engine.
 
 ## Starting from a fresh round
 
@@ -536,24 +522,24 @@ Serialized state (`Value`) keys:
   `projectiles`, `ms` (map settings), `mm` (map meta), `seed`, `shk` (visual
   shake).
 
-`Simulation::has_new_death()` is true when a new death was produced on the
+`V1Simulation::has_new_death()` is true when a new death was produced on the
 most recent tick (`discDeaths` contains an entry with `f == 0`). It is not the
 same as a round reset; check `rl`/state contents or use `to_value()` when you
 need to detect round transitions.
 
 ## Branching and rewind
 
-`Simulation` and `FastSimulation` are stateful and create their own internal
+`V1Simulation` and `V2Simulation` are stateful and create their own internal
 `StepCache`; they cannot be cloned cheaply. To explore multiple continuations
 from the same current state:
 
-- For separate persistent handles, construct one `Simulation`/`FastSimulation`
+- For separate persistent handles, construct one `V1Simulation`/`V2Simulation`
   per branch from the same cloned `Value` state.
 - For the JSON API, clone the `Value` state per branch and reuse one
   `StepCache` sequentially for the same map.
 - For a 60-tick accuracy check from an exact trajectory, the repository’s
   `benches/replay_bench.rs` does exactly this: it constructs a fresh
-  `FastSimulation` from each exact state and steps forward 60 ticks.
+  `V2Simulation` from each V1 state and steps forward 60 ticks.
 
 ## Minimal checklist for a 60-step rollout
 
@@ -562,6 +548,6 @@ from the same current state:
 3. Provide `game_settings` JSON and an `admin` JSON object (usually `{}`).
 4. Build `inputs` for 60 ticks: one `Vec<Option<SimInput>>` per tick, indexed
    by disc/player slot.
-5. Choose `Simulation` (exact reference parity) or `FastSimulation` (fast).
+5. Choose `V1Simulation` (reference parity) or `V2Simulation`.
 6. Loop `sim.step(&inputs[tick], &map)` 60 times; call `sim.to_value()` after
    each tick or once at the end as needed.

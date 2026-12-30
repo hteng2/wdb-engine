@@ -7,9 +7,10 @@ algorithms.
 - `ref/` — the reference JavaScript modules used by the harnesses
   (`Box2DModuleGJMod.js`, `SafeTrig.js`, and PSON/LZString/ByteBuffer for
   `pson_tool.js`).
-- `check_replays.sh` — runs `replay_bench` on every unique replay in
-  `replays/` and fails if the exact engine and generic reference port differ on
-  any frame (ignoring top-level `mm` map metadata). Run after every task.
+- `check_replays.sh` — runs two parity phases: the latest 20 replays per
+  team-size folder against the generic reference port (ignoring top-level `mm`
+  metadata and visual-only `shk`), then the full replay set for bit-identical
+  V1 vs V2 state (ignoring `shk`). Run after every task.
 - `ref_physics.js`, `check_physics_parity.js` — per-mode physics/rules parity
   against the reference Box2D engine (`cargo build --bin bonk-game` first).
 - `ref_joints.js`, `check_joints_parity.js`, `joint_maps/` — joint-type parity
@@ -53,8 +54,8 @@ algorithms.
   replay-like workloads, use e.g. `--warmup-passes 5` or 5-10 full warmup
   passes before measuring steady-state throughput.
 - `bench_js_replays.js` — reference JS engine replay throughput grouped by
-  team size. Mirrors `benches/replay_throughput.rs` by decoding each replay's
-  input stream, skipping duplicate replays, and timing `GameState.step` over
-  each replay's frames after a warmup pass (usage:
+  team size. Mirrors `benches/replay_throughput.rs` by recursively decoding
+  each replay's input stream, skipping duplicate replays, and timing
+  `GameState.step` over each replay's frames after a warmup pass (usage:
   `node work/bench_js_replays.js [--replays DIR] [--iters N]`).
 - `demystify/` — protocol/map-format notes from the DemystifyBonk reference.

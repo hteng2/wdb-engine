@@ -24,7 +24,7 @@ pub use map_json::*;
 
 pub use cache::StepCache;
 pub use init::create_new_state;
-pub use runtime::{FastSimulation, Simulation};
+pub use runtime::V1Simulation;
 pub use state::*;
 pub use step::{step, step_in_place, step_in_place_cached};
 pub use typed::MapSim;

@@ -3,10 +3,10 @@
 ## Goal
 
 Build a second-generation simulation engine (`V2`) that replaces the current
-fast engine while matching the current exact engine's behavior.
+fast engine while matching the current V1 engine's behavior.
 
 The existing fast engine was an experiment in changing contact handling while
-keeping the exact engine's representation and data flow. That made accuracy
+keeping the V1 engine's representation and data flow. That made accuracy
 hard to reason about: small shortcuts (contact ordering, trig caching, and
 post-hoc static resolution) produced rare but large divergences when
 grappling, spinning bodies, or floor seams amplified them.
@@ -24,16 +24,16 @@ V2 is **not** allowed to change:
 - Gameplay rules or physics semantics
 - Observable state (`to_value()` / JSON state) at any tick
 - Floating-point operation order where it affects results
-- Reference behavior on maps or modes the exact engine supports
+- Reference behavior on maps or modes the V1 engine supports
 
 Correctness target: **bit-identical canonical state and outputs to the current
-exact engine** for every supported map, replay, and tick. "Within tolerance"
+V1 engine** for every supported map, replay, and tick. "Within tolerance"
 is not sufficient for V2; tolerance-based fast paths belong in a separate
 experiment, not in V2.
 
 ## Why a new architecture
 
-The exact engine is organized around the reference JavaScript contract:
+The V1 engine is organized around the reference JavaScript contract:
 
 - Serialized `GameState` JSON is treated as the wire state.
 - Every tick reconstructs or resets a `World` in reference order.
@@ -83,7 +83,7 @@ Proposed layout under `src/game/v2/`:
 - `wire/`
     - `value.rs`: canonical `serde_json::Value` reader/writer
     - `template.rs`: preserves unknown keys, key order, and number kind
-    - `compat.rs`: adapters matching `Simulation`/`FastSimulation` API
+    - `compat.rs`: adapters matching `V1Simulation`/`V2Simulation` API
 - `state/`
     - `game_state.rs`: typed gameplay state (discs, projectiles, cap zones,
       scores, round state, settings, admin state)
@@ -183,12 +183,12 @@ final state — not just final positions.
 
 ## Correctness strategy
 
-The current exact engine is the oracle. V2 development is test-driven against
+The current V1 engine is the oracle. V2 development is test-driven against
 it.
 
 ### Differential oracle
 
-Add a test-only `DifferentialRunner` that steps both `Simulation` (exact) and
+Add a test-only `DifferentialRunner` that steps both `V1Simulation` (V1) and
 `V2Simulation` from the same wire state and checks after every tick:
 
 - Canonical JSON equality (including float bit patterns via JSON number text
@@ -207,9 +207,9 @@ V2 must pass:
 
 - All existing `tests/simulation.rs` parity tests.
 - `tests/refcheck.rs` reference checks.
-- All WDB replay parity tests (exact vs V2, bit-identical per tick).
+- All WDB replay parity tests (V1 vs V2, bit-identical per tick).
 - The input-log regression fixtures (`tests/data/*_bits.txt`), but with exact
-  equality rather than fast-engine tolerances.
+  equality rather than tolerance-based checks.
 - Synthetic edge cases: wall corners, spinning ball with grapple entry,
   floor-seam rolling, cap zones, arrows, round resets, multi-player collisions,
   zero/negative values, and unknown-key template round trips.
@@ -234,7 +234,7 @@ The wire adapter must preserve:
 - Unknown keys and key insertion order in the template.
 - Integer vs floating JSON number representation where the reference preserves
   it.
-- Null fields and omitted optional fields exactly as the exact engine does.
+- Null fields and omitted optional fields exactly as the V1 engine does.
 
 ## Performance plan
 
@@ -258,9 +258,9 @@ Planned equivalence-preserving wins:
 6. **No-op elision**: skip work only when inputs are bitwise unchanged and the
    skipped operation has no observable effect; never approximate updates.
 
-Target: beat the current exact engine substantially while remaining bit-identical
+Target: beat the current V1 engine substantially while remaining bit-identical
 to it. Benchmarking uses the existing `replay_throughput` harness grouped by
-team size, plus `fast_mismatch`-style differential checks now upgraded to exact
+team size, plus `replay_bench` differential checks now upgraded to exact
 equality.
 
 ## Migration plan
@@ -293,7 +293,7 @@ equality.
 - No change to external JSON state semantics.
 - No implicit nondeterminism from hash iteration, memory layout, or floating
   point reassociation.
-- No requirement to preserve the exact engine's internal structs or cache
+- No requirement to preserve the V1 engine's internal structs or cache
   layout — only its observable behavior.
 
 ## Open design decisions to confirm during implementation
@@ -303,7 +303,7 @@ equality.
 - Whether the deterministic broadphase should use a persistent reference-order
   tree or a precomputed ordered candidate index for WDB plus a tree fallback
   for arbitrary maps.
-- How much of the exact engine's wire adapter (`fresh` template handling) can be
+- How much of the V1 engine's wire adapter (`fresh` template handling) can be
   shared rather than reimplemented.
 - Whether debug phase traces should be always compiled in under a feature flag
   or only under `cfg(test)`/debug assertions.

@@ -60,46 +60,37 @@ enum Fresh {
     },
 }
 
-pub struct Simulation {
+pub struct V1Simulation {
     state: SimState,
     cache: StepCache,
-    template: Value,
+    template: std::sync::Arc<Value>,
+    initial_template: std::sync::Arc<Value>,
     settings: SimSettings,
     admin: AdminState,
     game_settings: Value,
     initial_state: SimState,
     fresh: Fresh,
-    fast_contacts: bool,
 }
 
-impl Simulation {
+impl V1Simulation {
     pub fn new(initial: &Value, map: &MapFile, gs: &Value, admin: &Value) -> Self {
         let mut cache = StepCache::default();
         ensure_cache_from_value(&mut cache, map, initial);
         let state = SimState::from_value(initial);
         let settings = SimSettings::from_value(gs);
         let admin = AdminState::from_value(admin);
+        let initial_template = std::sync::Arc::new(initial.clone());
         Self {
             state: state.clone(),
             cache,
-            template: initial.clone(),
+            template: initial_template.clone(),
+            initial_template,
             settings,
             admin,
             game_settings: gs.clone(),
             initial_state: state,
             fresh: Fresh::Initial,
-            fast_contacts: false,
         }
-    }
-
-    /// Select the fast-engine broadphase (direct category AABB checks) instead
-    /// of the exact reference dynamic-tree broadphase.
-    pub fn set_fast_contacts(&mut self, fast: bool) {
-        self.fast_contacts = fast;
-    }
-
-    pub fn is_fast_contacts(&self) -> bool {
-        self.fast_contacts
     }
 
     /// Advance one tick using the settings/admin captured at construction.
@@ -111,7 +102,7 @@ impl Simulation {
             &self.settings,
             map,
             &mut self.cache,
-            self.fast_contacts,
+            false,
         ) {
             StepOutcome::Done => {
                 self.fresh = Fresh::NotFresh;
@@ -119,10 +110,17 @@ impl Simulation {
             StepOutcome::Reset(reset) => {
                 let light = build_reset_state_core(&reset, map, &self.game_settings);
                 let physics = super::map_json::reset_physics_state(map).clone();
+                let physics_arc = super::map_json::normalized_physics_arc(map);
+                let mut template = light.clone();
+                if let Value::Object(obj) = &mut template {
+                    obj.insert("physics".to_string(), (*physics_arc).clone());
+                }
+                self.template = std::sync::Arc::new(template);
+                ensure_cache_from_value(&mut self.cache, map, self.template.as_ref());
                 self.state = SimState::from_value_with_physics(&light, physics);
                 self.fresh = Fresh::Reset {
                     state: light,
-                    physics: super::map_json::normalized_physics_arc(map),
+                    physics: physics_arc,
                 };
             }
         }
@@ -130,7 +128,7 @@ impl Simulation {
 
     pub fn to_value(&self) -> Value {
         match &self.fresh {
-            Fresh::Initial => self.template.clone(),
+            Fresh::Initial => (*self.template).clone(),
             Fresh::Reset { state, physics } => {
                 let mut out = state.clone();
                 if let Value::Object(obj) = &mut out {
@@ -138,7 +136,7 @@ impl Simulation {
                 }
                 out
             }
-            Fresh::NotFresh => self.state.to_value(&self.template, &self.cache),
+            Fresh::NotFresh => self.state.to_value(self.template.as_ref(), &self.cache),
         }
     }
 
@@ -153,41 +151,7 @@ impl Simulation {
     /// Restart to the initial state supplied to `new` (benchmark round reset).
     pub fn restart(&mut self) {
         self.state.reset_from(&self.initial_state);
+        self.template = self.initial_template.clone();
         self.fresh = Fresh::Initial;
-    }
-}
-
-/// Separate fast-engine simulation handle. Uses the direct-detection broadphase
-/// path instead of the exact reference dynamic-tree broadphase; all other
-/// state/narrowphase/solver behavior is shared.
-pub struct FastSimulation {
-    inner: Simulation,
-}
-
-impl FastSimulation {
-    pub fn new(initial: &Value, map: &MapFile, gs: &Value, admin: &Value) -> Self {
-        let mut inner = Simulation::new(initial, map, gs, admin);
-        inner.set_fast_contacts(true);
-        Self { inner }
-    }
-
-    pub fn step(&mut self, inputs: &[Option<SimInput>], map: &MapFile) {
-        self.inner.step(inputs, map);
-    }
-
-    pub fn to_value(&self) -> Value {
-        self.inner.to_value()
-    }
-
-    pub fn has_new_death(&self) -> bool {
-        self.inner.has_new_death()
-    }
-
-    pub fn state(&self) -> &SimState {
-        self.inner.state()
-    }
-
-    pub fn restart(&mut self) {
-        self.inner.restart();
     }
 }

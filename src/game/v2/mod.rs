@@ -14,7 +14,7 @@
 //!   pipeline.
 //! - [`engine`] owns the public tick loop and reset lifecycle.
 //!
-//! `engine::V2Engine` runs the native V2 tick pipeline. The exact engine is
+//! `engine::V2Engine` runs the native V2 tick pipeline. The V1 engine is
 //! kept as the differential oracle in tests; replay and input-log parity are
 //! checked bit-for-bit against it.
 

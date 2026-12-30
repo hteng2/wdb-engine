@@ -9,7 +9,7 @@
 //! exactly at every checkpoint.
 
 use bonk_game::game::map::MapFile;
-use bonk_game::game::simulation::{create_new_state, MapSim, SimInput, Simulation};
+use bonk_game::game::simulation::{create_new_state, MapSim, SimInput, V1Simulation};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -204,7 +204,7 @@ fn main() {
     };
 
     if has_players {
-        let mut sim = Simulation::new(&initial, &map, &gs, &admin);
+        let mut sim = V1Simulation::new(&initial, &map, &gs, &admin);
         let player_count = blue + red;
         let mut inputs: Vec<Option<SimInput>> = vec![None; player_count];
         if checkpoints.first().map(|(t, _)| *t) == Some(0) {

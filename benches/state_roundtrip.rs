@@ -7,11 +7,11 @@
 //! Usage:
 //!   cargo bench --offline --bench state_roundtrip -- \
 //!       [--replays DIR] [--map FILE.json] [--iters N] \
-//!       [--engine exact|fast|v2|all] [--output each|final]
+//!       [--engine v1|v2|all] [--output each|final]
 
 use bonk_game::game::codec::base64_decode;
 use bonk_game::game::map::MapFile;
-use bonk_game::game::simulation::{FastSimulation, SimInput, Simulation};
+use bonk_game::game::simulation::{SimInput, V1Simulation};
 use bonk_game::game::v2::V2Simulation;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet};
@@ -32,18 +32,14 @@ enum OutputMode {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum EngineChoice {
-    Exact,
-    Fast,
+    V1,
     V2,
     All,
 }
 
 impl EngineChoice {
-    fn exact(self) -> bool {
-        matches!(self, EngineChoice::Exact | EngineChoice::All)
-    }
-    fn fast(self) -> bool {
-        matches!(self, EngineChoice::Fast | EngineChoice::All)
+    fn v1(self) -> bool {
+        matches!(self, EngineChoice::V1 | EngineChoice::All)
     }
     fn v2(self) -> bool {
         matches!(self, EngineChoice::V2 | EngineChoice::All)
@@ -61,8 +57,7 @@ struct ReplayData {
 
 struct Measurement {
     frames: usize,
-    exact_tps: Option<f64>,
-    fast_tps: Option<f64>,
+    v1_tps: Option<f64>,
     v2_tps: Option<f64>,
 }
 
@@ -86,6 +81,24 @@ fn find_replays_dir() -> Result<PathBuf, String> {
         }
     }
     Err("could not locate replays directory (pass --replays DIR)".into())
+}
+
+fn collect_replay_files(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
+    fn visit(dir: &Path, files: &mut Vec<PathBuf>) -> std::io::Result<()> {
+        for entry in std::fs::read_dir(dir)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                visit(&path, files)?;
+            } else if path.extension().is_some_and(|ext| ext == "json") {
+                files.push(path);
+            }
+        }
+        Ok(())
+    }
+    let mut files = Vec::new();
+    visit(dir, &mut files)?;
+    files.sort();
+    Ok(files)
 }
 
 fn decode_replay_inputs(
@@ -119,8 +132,10 @@ fn decode_replay_inputs(
             bytes[off + 5],
         ]) as usize;
         let bits = bytes[off + 6];
+        // Trailing state-change events may sit exactly at the exclusive frame
+        // end (`frame == es`); they do not affect any simulated frame.
         if frame >= frames {
-            return Err(format!("input frame {frame} >= frame count {frames}"));
+            continue;
         }
         max_player = Some(max_player.map_or(player, |m| m.max(player)));
         per_frame[frame].push((player, bits));
@@ -200,30 +215,9 @@ fn load_replay(path: &Path) -> Result<ReplayData, String> {
     })
 }
 
-fn run_exact(replay: &ReplayData, map: &MapFile, admin: &Value, output: OutputMode) -> Duration {
+fn run_v1(replay: &ReplayData, map: &MapFile, admin: &Value, output: OutputMode) -> Duration {
     let start = Instant::now();
-    let mut sim = Simulation::new(&replay.starting_state, map, &replay.game_settings, admin);
-    for input in &replay.inputs {
-        sim.step(input, map);
-        if output == OutputMode::Each {
-            black_box(sim.to_value());
-        }
-    }
-    match output {
-        OutputMode::Each => {}
-        OutputMode::Final => {
-            black_box(sim.to_value());
-        }
-        OutputMode::Native => {
-            black_box(sim.state());
-        }
-    }
-    start.elapsed()
-}
-
-fn run_fast(replay: &ReplayData, map: &MapFile, admin: &Value, output: OutputMode) -> Duration {
-    let start = Instant::now();
-    let mut sim = FastSimulation::new(&replay.starting_state, map, &replay.game_settings, admin);
+    let mut sim = V1Simulation::new(&replay.starting_state, map, &replay.game_settings, admin);
     for input in &replay.inputs {
         sim.step(input, map);
         if output == OutputMode::Each {
@@ -271,24 +265,15 @@ fn measure_replay(
     engine: EngineChoice,
     output: OutputMode,
 ) -> Measurement {
-    let mut exact_tps = None;
-    let mut fast_tps = None;
+    let mut v1_tps = None;
     let mut v2_tps = None;
-    if engine.exact() {
-        let _ = run_exact(replay, map, admin, output);
+    if engine.v1() {
+        let _ = run_v1(replay, map, admin, output);
         let mut total = Duration::ZERO;
         for _ in 0..iters {
-            total += run_exact(replay, map, admin, output);
+            total += run_v1(replay, map, admin, output);
         }
-        exact_tps = Some((replay.frames * iters) as f64 / total.as_secs_f64());
-    }
-    if engine.fast() {
-        let _ = run_fast(replay, map, admin, output);
-        let mut total = Duration::ZERO;
-        for _ in 0..iters {
-            total += run_fast(replay, map, admin, output);
-        }
-        fast_tps = Some((replay.frames * iters) as f64 / total.as_secs_f64());
+        v1_tps = Some((replay.frames * iters) as f64 / total.as_secs_f64());
     }
     if engine.v2() {
         let _ = run_v2(replay, map, admin, output);
@@ -300,8 +285,7 @@ fn measure_replay(
     }
     Measurement {
         frames: replay.frames,
-        exact_tps,
-        fast_tps,
+        v1_tps,
         v2_tps,
     }
 }
@@ -310,10 +294,8 @@ fn bucket_mean(rows: &[Measurement], engine: EngineChoice) -> Option<f64> {
     let values: Vec<f64> = rows
         .iter()
         .filter_map(|r| {
-            if engine == EngineChoice::Exact {
-                r.exact_tps
-            } else if engine == EngineChoice::Fast {
-                r.fast_tps
+            if engine == EngineChoice::V1 {
+                r.v1_tps
             } else {
                 r.v2_tps
             }
@@ -329,7 +311,7 @@ fn usage() {
     println!(
         "Usage:\n\
          \x20 state_roundtrip [--replays DIR] [--map FILE.json] [--iters N]\n\
-         \x20                 [--engine exact|fast|v2|all] [--output native|each|final]\n\
+         \x20                 [--engine v1|v2|all] [--output native|each|final]\n\
          \n\
          Measures state Value translation -> ticks -> final state throughput,\n\
          grouped by team size. With --output native (default), output is the\n\
@@ -383,12 +365,11 @@ fn main() {
                 }
             },
             "--engine" => match take_value(&mut i).as_deref() {
-                Some("exact") => engine = EngineChoice::Exact,
-                Some("fast") => engine = EngineChoice::Fast,
+                Some("v1") => engine = EngineChoice::V1,
                 Some("v2") => engine = EngineChoice::V2,
                 Some("all") => engine = EngineChoice::All,
                 _ => {
-                    eprintln!("invalid --engine value (expected exact|fast|v2|all)");
+                    eprintln!("invalid --engine value (expected v1|v2|all)");
                     std::process::exit(2);
                 }
             },
@@ -432,17 +413,13 @@ fn main() {
         }
     };
 
-    let mut files: Vec<PathBuf> = match std::fs::read_dir(&replays_dir) {
-        Ok(entries) => entries
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|ext| ext == "json"))
-            .collect(),
+    let files = match collect_replay_files(&replays_dir) {
+        Ok(files) => files,
         Err(e) => {
             eprintln!("failed to read {}: {e}", replays_dir.display());
             std::process::exit(1);
         }
     };
-    files.sort();
 
     let admin = json!({});
     let mut seen_contents: HashSet<String> = HashSet::new();
@@ -495,11 +472,7 @@ fn main() {
             rows.len(),
             if rows.len() == 1 { "" } else { "s" }
         );
-        for (name, choice) in [
-            ("exact", EngineChoice::Exact),
-            ("fast", EngineChoice::Fast),
-            ("v2", EngineChoice::V2),
-        ] {
+        for (name, choice) in [("v1", EngineChoice::V1), ("v2", EngineChoice::V2)] {
             if let Some(tps) = bucket_mean(rows, choice) {
                 println!(
                     "  {name:<12} avg {:.0} ticks/s ({:.2} us/tick); {:.0} ticks per 0.01s",
@@ -514,11 +487,8 @@ fn main() {
 
     println!("Summary (mean ticks/s across replays; ticks per 0.01s):");
     let mut header = format!("{:<10} {:>8} {:>8}", "team size", "replays", "frames");
-    if engine.exact() {
-        header.push_str(&format!(" {:>24}", "exact"));
-    }
-    if engine.fast() {
-        header.push_str(&format!(" {:>24}", "fast"));
+    if engine.v1() {
+        header.push_str(&format!(" {:>24}", "v1"));
     }
     if engine.v2() {
         header.push_str(&format!(" {:>24}", "v2"));
@@ -532,8 +502,7 @@ fn main() {
             rows.iter().map(|r| r.frames).sum::<usize>()
         );
         for (choice, enabled) in [
-            (EngineChoice::Exact, engine.exact()),
-            (EngineChoice::Fast, engine.fast()),
+            (EngineChoice::V1, engine.v1()),
             (EngineChoice::V2, engine.v2()),
         ] {
             if enabled {

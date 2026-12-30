@@ -33,30 +33,44 @@ pub struct V2Engine {
     state: V2State,
     settings: SimSettings,
     admin: AdminState,
-    template: Value,
+    template: Arc<Value>,
+    initial_template: Arc<Value>,
     initial_state: V2State,
     game_settings: Value,
     physics_template: PhysicsState,
+    reset_physics: Arc<Value>,
     fresh: Fresh,
 }
 
 impl V2Engine {
     pub fn new(initial: &Value, map: &MapFile, gs: &Value, admin: &Value) -> Self {
-        let compiled = CompiledMap::new(map);
-        let physics_template = PhysicsState::from_value(compiled.normalized_physics());
+        // A serialized state carries its own map physics payload; it can differ
+        // from the local map file (for example fixture no-physics flags), so
+        // compile from the state just like V1 does.
+        let compiled = match initial.get("physics").filter(|p| p.is_object()) {
+            Some(physics) => {
+                CompiledMap::from_physics(Arc::new(map.clone()), Arc::new(physics.clone()))
+            }
+            None => CompiledMap::new(map),
+        };
+        let reset_physics = crate::game::v2::map::json::normalized_physics_arc(map);
+        let physics_template = PhysicsState::from_value(&reset_physics);
         let runtime = MapRuntime::new(compiled);
         let state = V2State::from_value(initial);
         let settings = SimSettings::from_value(gs);
         let admin = AdminState::from_value(admin);
+        let initial_template = Arc::new(initial.clone());
         Self {
             runtime,
-            template: initial.clone(),
+            template: initial_template.clone(),
+            initial_template,
             initial_state: state.clone(),
             state,
             settings,
             admin,
             game_settings: gs.clone(),
             physics_template,
+            reset_physics,
             fresh: Fresh::Initial,
         }
     }
@@ -81,11 +95,16 @@ impl V2Engine {
                     &self.game_settings,
                 );
                 let physics = self.physics_template.clone();
+                let physics_arc = self.reset_physics.clone();
+                let mut template = light.clone();
+                if let Value::Object(obj) = &mut template {
+                    obj.insert("physics".to_string(), (*physics_arc).clone());
+                }
+                self.template = Arc::new(template);
                 self.state = V2State::from_value_with_physics(&light, physics);
-                self.runtime.map_body_state_synced = false;
                 self.fresh = Fresh::Reset {
                     state: light,
-                    physics: self.runtime.compiled().normalized_physics_arc(),
+                    physics: physics_arc,
                 };
             }
         }
@@ -105,7 +124,7 @@ impl V2Engine {
 
     pub fn to_value(&self) -> Value {
         match &self.fresh {
-            Fresh::Initial => self.template.clone(),
+            Fresh::Initial => (*self.template).clone(),
             Fresh::Reset { state, physics } => {
                 let mut out = state.clone();
                 if let Value::Object(obj) = &mut out {
@@ -113,7 +132,9 @@ impl V2Engine {
                 }
                 out
             }
-            Fresh::NotFresh => self.state.to_value(&self.template, self.runtime.compiled()),
+            Fresh::NotFresh => self
+                .state
+                .to_value(self.template.as_ref(), self.runtime.compiled()),
         }
     }
 
@@ -123,7 +144,7 @@ impl V2Engine {
 
     pub fn restart(&mut self) {
         self.state.reset_from(&self.initial_state);
-        self.runtime.map_body_state_synced = false;
+        self.template = self.initial_template.clone();
         self.fresh = Fresh::Initial;
     }
 }

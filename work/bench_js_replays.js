@@ -1,7 +1,7 @@
 // Reference JS engine replay throughput benchmark.
 //
-// Mirrors `benches/replay_throughput.rs`: reads every `*.json` replay in
-// `replays/` (or `--replays DIR`), skips byte-identical duplicates, groups
+// Mirrors `benches/replay_throughput.rs`: recursively reads every `*.json`
+// replay in `replays/` (or `--replays DIR`), skips byte-identical duplicates, groups
 // replays by team size (blue = team 3, red = team 2; unordered buckets such as
 // `2v3`), and steps each replay's full input stream through the reference JS
 // `GameState.step`, reporting mean ticks/s per bucket.
@@ -46,6 +46,19 @@ function findReplaysDir() {
         }
     }
     throw new Error("could not locate replays directory (pass --replays DIR)");
+}
+
+function collectJsonFiles(dir) {
+    const files = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            files.push(...collectJsonFiles(p));
+        } else if (entry.isFile() && entry.name.endsWith(".json")) {
+            files.push(p);
+        }
+    }
+    return files;
 }
 
 function loadBox2D(sandbox) {
@@ -145,11 +158,9 @@ function decodeReplayInputs(b64, frames, slotCount) {
         const player = bytes.readUInt16BE(off);
         const frame = bytes.readUInt32BE(off + 2);
         const bits = bytes[off + 6];
-        if (frame >= frames) {
-            throw new Error(
-                "input frame " + frame + " >= frame count " + frames,
-            );
-        }
+        // Trailing state-change events may sit exactly at the exclusive frame
+        // end (`frame == es`); they do not affect any simulated frame.
+        if (frame >= frames) continue;
         if (player > maxPlayer) maxPlayer = player;
         perFrame[frame].push([player, bits]);
     }
@@ -264,15 +275,12 @@ function main() {
     const GameState = buildEngine();
     const runtime = { game: new GameState(), map: wdb };
 
-    const files = fs
-        .readdirSync(replaysDir)
-        .filter((f) => f.endsWith(".json"))
-        .sort();
+    const files = collectJsonFiles(replaysDir).sort();
     const seen = new Set();
     const replays = [];
     let duplicates = 0;
-    for (const name of files) {
-        const replay = loadReplay(path.join(replaysDir, name), wdb);
+    for (const file of files) {
+        const replay = loadReplay(file, wdb);
         if (seen.has(replay.hash)) {
             duplicates++;
             continue;

@@ -393,202 +393,160 @@ pub(crate) fn step_typed(
     map_bodies.clear();
     map_bodies.resize(bodies_len, None);
     let mut map_slot_cursor = 0usize;
-    if reuse_map_bodies && cache.map_body_state_synced {
-        // The persistent world tail was written back to the typed state and
-        // is still valid: skip re-reading and rewriting every body transform,
-        // velocity, and cached fixture, while still applying constant forces.
-        for bi in 0..bodies_len {
-            let Some(cached_body) = cache.bodies.get(bi).and_then(Option::as_ref) else {
-                continue;
-            };
+    for bi in 0..bodies_len {
+        let Some(cached_body) = cache.bodies.get(bi).and_then(Option::as_ref) else {
+            continue;
+        };
+        let body_kind = cached_body.kind;
+        let bs = state.physics.bodies[bi].unwrap_or_default();
+        let position = bs.p;
+        let angle = bs.a;
+        let (linear_velocity, angular_velocity) = if body_kind == BodyKind::Static {
+            (V2::default(), 0.0)
+        } else {
+            (bs.lv, bs.av)
+        };
+        let use_cached_static_aabb = body_kind == BodyKind::Static
+            && position == cached_body.static_position
+            && angle == cached_body.static_angle;
+        let needs_cap = body_has_cap.get(bi).copied().unwrap_or(false);
+        let needs_static_override = body_kind == BodyKind::Static && !use_cached_static_aabb;
+        let needs_override = needs_cap || needs_static_override;
+        let engine_body_index = if reuse_map_bodies {
             let slot = 1 + live_disc_bodies + map_slot_cursor;
             map_slot_cursor += 1;
-            map_bodies[bi] = Some(slot);
-            if unfreeze_timer_in == -1 {
-                if let Some(constant_force) = &cached_body.constant_force {
-                    if constant_force.x != 0.0 || constant_force.y != 0.0 {
-                        let mut force_vector = V2::new(constant_force.x, constant_force.y);
-                        if !constant_force.world {
-                            let angle = world.bodies[slot].angle;
-                            force_vector = force_vector.rotated(angle);
-                        }
-                        world.bodies[slot].vel += force_vector;
-                    }
-                    if constant_force.torque != 0.0 {
-                        world.bodies[slot].ang_vel += constant_force.torque;
+            let body = &mut world.bodies[slot];
+            let transform_changed = body.pos.x.to_bits() != position.x.to_bits()
+                || body.pos.y.to_bits() != position.y.to_bits()
+                || angle.to_bits() != body.angle.to_bits();
+            body.pos = position;
+            if angle.to_bits() != body.angle.to_bits() {
+                body.angle = angle;
+                body.trig = Trig::from_angle(angle);
+                body.center_offset = body.trig.rot(body.local_center);
+            }
+            if needs_static_override {
+                // The map's cached static AABB was built at the map transform;
+                // if the serialized static body differs (typically by 1 ULP), a
+                // fresh build clones the template and recomputes static AABBs.
+                // Do the same once for the reused body, then keep it in place.
+                let mut converted = false;
+                if !matches!(body.fixtures, FixtureList::Owned(_)) {
+                    if let FixtureList::Shared(template) = &body.fixtures {
+                        body.fixtures = FixtureList::Owned(template.to_vec());
+                        converted = true;
                     }
                 }
-            }
-        }
-    } else {
-        let mut all_state_present = true;
-        for bi in 0..bodies_len {
-            let Some(cached_body) = cache.bodies.get(bi).and_then(Option::as_ref) else {
-                continue;
-            };
-            let body_kind = cached_body.kind;
-            if state
-                .physics
-                .bodies
-                .get(bi)
-                .and_then(Option::as_ref)
-                .is_none()
-            {
-                all_state_present = false;
-            }
-            let bs = state.physics.bodies[bi].unwrap_or_default();
-            let position = bs.p;
-            let angle = bs.a;
-            let (linear_velocity, angular_velocity) = if body_kind == BodyKind::Static {
-                (V2::default(), 0.0)
-            } else {
-                (bs.lv, bs.av)
-            };
-            let use_cached_static_aabb = body_kind == BodyKind::Static
-                && position == cached_body.static_position
-                && angle == cached_body.static_angle;
-            let needs_cap = body_has_cap.get(bi).copied().unwrap_or(false);
-            let needs_static_override = body_kind == BodyKind::Static && !use_cached_static_aabb;
-            let needs_override = needs_cap || needs_static_override;
-            let engine_body_index = if reuse_map_bodies {
-                let slot = 1 + live_disc_bodies + map_slot_cursor;
-                map_slot_cursor += 1;
-                let body = &mut world.bodies[slot];
-                let transform_changed = body.pos.x.to_bits() != position.x.to_bits()
-                    || body.pos.y.to_bits() != position.y.to_bits()
-                    || angle.to_bits() != body.angle.to_bits();
-                body.pos = position;
-                if angle.to_bits() != body.angle.to_bits() {
-                    body.angle = angle;
-                    body.trig = Trig::from_angle(angle);
-                    body.center_offset = body.trig.rot(body.local_center);
-                }
-                if needs_static_override {
-                    // The map's cached static AABB was built at the map transform;
-                    // if the serialized static body differs (typically by 1 ULP), a
-                    // fresh build clones the template and recomputes static AABBs.
-                    // Do the same once for the reused body, then keep it in place.
-                    let mut converted = false;
-                    if !matches!(body.fixtures, FixtureList::Owned(_)) {
-                        if let FixtureList::Shared(template) = &body.fixtures {
-                            body.fixtures = FixtureList::Owned(template.to_vec());
-                            converted = true;
-                        }
-                    }
-                    if let FixtureList::Owned(fixtures) = &mut body.fixtures {
-                        if transform_changed
-                            || converted
-                            || fixtures
-                                .iter()
-                                .any(|f| !f.no_physics && f.static_aabb.is_none())
-                        {
-                            for f in fixtures.iter_mut() {
-                                if !f.no_physics {
-                                    f.static_aabb = Some(f.shape.aabb(position, angle));
-                                }
+                if let FixtureList::Owned(fixtures) = &mut body.fixtures {
+                    if transform_changed
+                        || converted
+                        || fixtures
+                            .iter()
+                            .any(|f| !f.no_physics && f.static_aabb.is_none())
+                    {
+                        for f in fixtures.iter_mut() {
+                            if !f.no_physics {
+                                f.static_aabb = Some(f.shape.aabb(position, angle));
                             }
                         }
                     }
                 }
+            }
+            if body_kind != BodyKind::Static {
+                body.vel = linear_velocity;
+                body.ang_vel = angular_velocity;
+            } else {
+                body.vel = V2::default();
+                body.ang_vel = 0.0;
+            }
+            body.center = body.pos + body.center_offset;
+            slot
+        } else {
+            let override_fixtures = if needs_override {
+                Some(world.take_fixture_vec())
+            } else {
+                None
+            };
+            let template_fixtures = cached_body.template_fixtures.clone();
+            world.add_body_in_place(|body| {
+                body.kind = body_kind;
+                body.pos = position;
+                body.angle = angle;
                 if body_kind != BodyKind::Static {
                     body.vel = linear_velocity;
                     body.ang_vel = angular_velocity;
-                } else {
-                    body.vel = V2::default();
-                    body.ang_vel = 0.0;
                 }
-                body.center = body.pos + body.center_offset;
-                slot
-            } else {
-                let override_fixtures = if needs_override {
-                    Some(world.take_fixture_vec())
+                body.mass = cached_body.mass;
+                body.inv_mass = cached_body.inv_mass;
+                body.inertia = cached_body.inertia;
+                body.inv_inertia = cached_body.inv_inertia;
+                body.local_center = cached_body.local_center;
+                body.damping_lin = cached_body.damping_lin;
+                body.damping_ang = cached_body.damping_ang;
+                body.fixed_rotation = cached_body.fixed_rotation;
+                body.bullet = cached_body.bullet;
+                body.collide_players = cached_body.collide_players;
+                body.grapple_target = true;
+                body.floor_team = cached_body.floor_team;
+                body.group_mask = cached_body.group_mask;
+                body.group = cached_body.group;
+                if let Some(fixtures) = override_fixtures {
+                    body.fixtures = FixtureList::Owned(fixtures);
+                    if body.fixtures.capacity() < cached_body.template_fixtures.len() {
+                        body.fixtures.reserve(cached_body.template_fixtures.len());
+                    }
+                    for (fixture_index, cached_fixture) in cached_body.fixtures.iter().enumerate() {
+                        let mut fixture = cached_body.template_fixtures[fixture_index].clone();
+                        if needs_cap {
+                            let (cap_id, cap_type) = cap_zone_marks
+                                .iter()
+                                .rev()
+                                .find(|(fixture_index, _)| {
+                                    *fixture_index == cached_fixture.map_fixture_index
+                                })
+                                .map(|(_, (id, type_name))| (*id, *type_name))
+                                .unwrap_or((-1, -1));
+                            fixture.cap_zone = cap_id >= 0;
+                            fixture.cap_type = cap_type;
+                        }
+                        if needs_static_override {
+                            fixture.static_aabb = None;
+                        }
+                        body.fixtures.push(fixture);
+                    }
                 } else {
-                    None
-                };
-                let template_fixtures = cached_body.template_fixtures.clone();
-                world.add_body_in_place(|body| {
-                    body.kind = body_kind;
-                    body.pos = position;
-                    body.angle = angle;
-                    if body_kind != BodyKind::Static {
-                        body.vel = linear_velocity;
-                        body.ang_vel = angular_velocity;
-                    }
-                    body.mass = cached_body.mass;
-                    body.inv_mass = cached_body.inv_mass;
-                    body.inertia = cached_body.inertia;
-                    body.inv_inertia = cached_body.inv_inertia;
-                    body.local_center = cached_body.local_center;
-                    body.damping_lin = cached_body.damping_lin;
-                    body.damping_ang = cached_body.damping_ang;
-                    body.fixed_rotation = cached_body.fixed_rotation;
-                    body.bullet = cached_body.bullet;
-                    body.collide_players = cached_body.collide_players;
-                    body.grapple_target = true;
-                    body.floor_team = cached_body.floor_team;
-                    body.group_mask = cached_body.group_mask;
-                    body.group = cached_body.group;
-                    if let Some(fixtures) = override_fixtures {
-                        body.fixtures = FixtureList::Owned(fixtures);
-                        if body.fixtures.capacity() < cached_body.template_fixtures.len() {
-                            body.fixtures.reserve(cached_body.template_fixtures.len());
-                        }
-                        for (fixture_index, cached_fixture) in
-                            cached_body.fixtures.iter().enumerate()
-                        {
-                            let mut fixture = cached_body.template_fixtures[fixture_index].clone();
-                            if needs_cap {
-                                let (cap_id, cap_type) = cap_zone_marks
-                                    .iter()
-                                    .rev()
-                                    .find(|(fixture_index, _)| {
-                                        *fixture_index == cached_fixture.map_fixture_index
-                                    })
-                                    .map(|(_, (id, type_name))| (*id, *type_name))
-                                    .unwrap_or((-1, -1));
-                                fixture.cap_zone = cap_id >= 0;
-                                fixture.cap_type = cap_type;
-                            }
-                            if needs_static_override {
-                                fixture.static_aabb = None;
-                            }
-                            body.fixtures.push(fixture);
-                        }
-                    } else {
-                        body.fixtures = FixtureList::Shared(template_fixtures);
-                    }
-                    if body_kind == BodyKind::Static
-                        && body.fixtures.iter().any(|f| f.static_aabb.is_none())
-                    {
-                        if let FixtureList::Owned(fixtures) = &mut body.fixtures {
-                            for fixture in fixtures.iter_mut() {
-                                if !fixture.no_physics && fixture.static_aabb.is_none() {
-                                    fixture.static_aabb =
-                                        Some(fixture.shape.aabb(body.pos, body.angle));
-                                }
+                    body.fixtures = FixtureList::Shared(template_fixtures);
+                }
+                if body_kind == BodyKind::Static
+                    && body.fixtures.iter().any(|f| f.static_aabb.is_none())
+                {
+                    if let FixtureList::Owned(fixtures) = &mut body.fixtures {
+                        for fixture in fixtures.iter_mut() {
+                            if !fixture.no_physics && fixture.static_aabb.is_none() {
+                                fixture.static_aabb =
+                                    Some(fixture.shape.aabb(body.pos, body.angle));
                             }
                         }
                     }
-                })
-            };
-            map_bodies[bi] = Some(engine_body_index);
-            if unfreeze_timer_in == -1 {
-                if let Some(constant_force) = &cached_body.constant_force {
-                    if constant_force.x != 0.0 || constant_force.y != 0.0 {
-                        let mut force_vector = V2::new(constant_force.x, constant_force.y);
-                        if !constant_force.world {
-                            let angle = world.bodies[engine_body_index].angle;
-                            force_vector = force_vector.rotated(angle);
-                        }
-                        world.bodies[engine_body_index].vel += force_vector;
+                }
+            })
+        };
+        map_bodies[bi] = Some(engine_body_index);
+        if unfreeze_timer_in == -1 {
+            if let Some(constant_force) = &cached_body.constant_force {
+                if constant_force.x != 0.0 || constant_force.y != 0.0 {
+                    let mut force_vector = V2::new(constant_force.x, constant_force.y);
+                    if !constant_force.world {
+                        let angle = world.bodies[engine_body_index].angle;
+                        force_vector = force_vector.rotated(angle);
                     }
-                    if constant_force.torque != 0.0 {
-                        world.bodies[engine_body_index].ang_vel += constant_force.torque;
-                    }
+                    world.bodies[engine_body_index].vel += force_vector;
+                }
+                if constant_force.torque != 0.0 {
+                    world.bodies[engine_body_index].ang_vel += constant_force.torque;
                 }
             }
         }
-        cache.map_body_state_synced = all_state_present;
     }
 
     if reuse_map_bodies {
@@ -1429,11 +1387,8 @@ pub(crate) fn step_typed(
             if cap_type == 1 {
                 continue;
             }
-            let Some((cap_map_body_index, cap_fixture_index)) = cache
-                .fixture_owner
-                .get(map_fixture_index)
-                .copied()
-                .flatten()
+            let Some((cap_map_body_index, cap_fixture_index)) =
+                cache.fixture_owner.get(map_fixture_index).copied().flatten()
             else {
                 continue;
             };
@@ -1506,11 +1461,8 @@ pub(crate) fn step_typed(
                     if *cap_type != 1 {
                         continue;
                     }
-                    let Some((cap_map_body_index, cap_fixture_index)) = cache_ref
-                        .fixture_owner
-                        .get(*map_fixture_index)
-                        .copied()
-                        .flatten()
+                    let Some((cap_map_body_index, cap_fixture_index)) =
+                        cache_ref.fixture_owner.get(*map_fixture_index).copied().flatten()
                     else {
                         continue;
                     };

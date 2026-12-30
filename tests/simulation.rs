@@ -1,8 +1,8 @@
 use bonk_game::game::map::MapFile;
 use bonk_game::game::simulation::{
-    create_new_state, step, step_in_place_cached, FastSimulation, MapSim, SimInput, Simulation,
-    StepCache,
+    create_new_state, step, step_in_place_cached, MapSim, SimInput, StepCache, V1Simulation,
 };
+use bonk_game::game::v2::V2Simulation;
 use serde_json::{json, Value};
 
 fn action_bits(seed: u32, tick: u64, player: usize) -> u8 {
@@ -26,7 +26,7 @@ fn diff_against_generic(
     let admin = json!({});
     let mut generic = initial.clone();
     let mut cache = StepCache::default();
-    let mut sim = Simulation::new(initial, map, gs, &admin);
+    let mut sim = V1Simulation::new(initial, map, gs, &admin);
     assert_eq!(sim.to_value(), generic, "fresh state mismatch");
     let mut inputs: Vec<Option<SimInput>> = vec![None; players];
     for tick in 1..=ticks {
@@ -58,6 +58,51 @@ fn diff_against_generic(
 }
 
 #[test]
+fn v1_v2_match_generic_across_reset_with_state_physics() {
+    let map = test_map("", "", "", "");
+    let gs = json!({
+        "mo": "b", "tea": false, "bal": [], "gt": 1, "maps": [1, 2, 3]
+    });
+    let players = json!([{"id":0,"team":1},{"id":1,"team":1}]);
+    let mut initial = create_new_state(&players, &map, 0, None, &gs, false, false);
+    initial["ftu"] = json!(-1);
+    initial["fte"] = json!(-1);
+    initial["scores"] = json!([2, 1]);
+    initial["rc"] = json!(0);
+    initial["discs"][1]["y"] = json!(40.0);
+    // The state's fixture flags differ from the map defaults; reset must use
+    // the map's rebuilt physics while pre-reset ticks keep the state payload.
+    initial["physics"]["fixtures"][0]["np"] = json!(true);
+
+    let admin = json!({});
+    let mut generic = initial.clone();
+    let mut cache = StepCache::default();
+    let mut v1 = V1Simulation::new(&initial, &map, &gs, &admin);
+    let mut v2 = V2Simulation::new(&initial, &map, &gs, &admin);
+    let inputs: Vec<Option<SimInput>> = vec![Some(SimInput::default()); 2];
+    let mut saw_reset = false;
+    for tick in 1..=100 {
+        generic = step_in_place_cached(&mut generic, &inputs, &admin, &map, &gs, &mut cache);
+        v1.step(&inputs, &map);
+        v2.step(&inputs, &map);
+        if generic.get("dontInterpolate") == Some(&Value::Bool(true)) {
+            saw_reset = true;
+        }
+        assert_eq!(v1.to_value(), generic, "V1 diverged at tick {tick}");
+        let mut v2_value = v2.to_value();
+        let mut generic_value = generic.clone();
+        if let Some(obj) = v2_value.as_object_mut() {
+            obj.remove("shk");
+        }
+        if let Some(obj) = generic_value.as_object_mut() {
+            obj.remove("shk");
+        }
+        assert_eq!(v2_value, generic_value, "V2 diverged at tick {tick}");
+    }
+    assert!(saw_reset, "scenario should exercise a round reset");
+}
+
+#[test]
 fn simulation_matches_generic_round_reset() {
     let map = test_map("", "", "", "");
     let gs = json!({
@@ -74,7 +119,7 @@ fn simulation_matches_generic_round_reset() {
     let admin = json!({});
     let mut generic = initial.clone();
     let mut cache = StepCache::default();
-    let mut sim = Simulation::new(&initial, &map, &gs, &admin);
+    let mut sim = V1Simulation::new(&initial, &map, &gs, &admin);
     let inputs: Vec<Option<SimInput>> = vec![Some(SimInput::default()); 2];
     for tick in 1..=100 {
         generic = step_in_place_cached(&mut generic, &inputs, &admin, &map, &gs, &mut cache);
@@ -98,7 +143,7 @@ fn simulation_matches_generic_admin_changes() {
     let admin = json!({"playersLeft":[1],"playersJoined":[{"id":2,"t":1}]});
     let mut generic = initial.clone();
     let mut cache = StepCache::default();
-    let mut sim = Simulation::new(&initial, &map, &gs, &admin);
+    let mut sim = V1Simulation::new(&initial, &map, &gs, &admin);
     let inputs: Vec<Option<SimInput>> = vec![Some(SimInput::default()); 3];
     for tick in 1..=5 {
         generic = step_in_place_cached(&mut generic, &inputs, &admin, &map, &gs, &mut cache);
@@ -180,99 +225,35 @@ fn simulation_matches_generic_cap_zone() {
     diff_against_generic(&map, &gs, &initial, 2, 60, 5);
 }
 
-fn scenario_max_position_deviation(a: &Value, b: &Value) -> f64 {
-    fn pair(v: &Value) -> Option<(f64, f64)> {
-        let arr = v.as_array()?;
-        Some((arr.first()?.as_f64()?, arr.get(1)?.as_f64()?))
-    }
-    let mut max_d = 0.0f64;
-    let compare = |a: Option<&Value>, b: Option<&Value>, is_body: bool, max_d: &mut f64| {
-        let (Some(a), Some(b)) = (a, b) else { return };
-        let (Value::Array(a), Value::Array(b)) = (a, b) else {
-            return;
-        };
-        for (x, y) in a.iter().zip(b.iter()) {
-            let (Some(x), Some(y)) = (x.as_object(), y.as_object()) else {
-                continue;
-            };
-            let (Some(px), Some(py)) = (x.get("p").and_then(pair), y.get("p").and_then(pair))
-            else {
-                if is_body {
-                    continue;
-                } else {
-                    let (Some(xx), Some(xy)) = (
-                        x.get("x").and_then(Value::as_f64),
-                        x.get("y").and_then(Value::as_f64),
-                    ) else {
-                        continue;
-                    };
-                    let (Some(yx), Some(yy)) = (
-                        y.get("x").and_then(Value::as_f64),
-                        y.get("y").and_then(Value::as_f64),
-                    ) else {
-                        continue;
-                    };
-                    let d = ((xx - yx).powi(2) + (xy - yy).powi(2)).sqrt();
-                    if d > *max_d {
-                        *max_d = d;
-                    }
-                    continue;
-                }
-            };
-            if is_body {
-                let d = ((px.0 - py.0).powi(2) + (px.1 - py.1).powi(2)).sqrt();
-                if d > *max_d {
-                    *max_d = d;
-                }
-            }
-        }
-    };
-    // Discs: compare x/y objects.
-    compare(a.get("discs"), b.get("discs"), false, &mut max_d);
-    // Physics bodies: compare p arrays.
-    compare(
-        a.get("physics").and_then(|p| p.get("bodies")),
-        b.get("physics").and_then(|p| p.get("bodies")),
-        true,
-        &mut max_d,
-    );
-    max_d
-}
-
-fn diff_scenario_exact_and_fast(
+fn diff_scenario_v1_and_v2(
     map: &MapFile,
     gs: &Value,
     initial: &Value,
     inputs_per_tick: &[Vec<Option<SimInput>>],
-    fast_tolerance: f64,
 ) {
     let admin = json!({});
     let mut generic = initial.clone();
     let mut cache = StepCache::default();
-    let mut exact = Simulation::new(initial, map, gs, &admin);
-    let mut fast = FastSimulation::new(initial, map, gs, &admin);
-    assert_eq!(exact.to_value(), generic, "fresh state mismatch");
-    let mut max_dev = 0.0f64;
+    let mut v1 = V1Simulation::new(initial, map, gs, &admin);
+    let mut v2 = V2Simulation::new(initial, map, gs, &admin);
+    assert_eq!(v1.to_value(), generic, "fresh v1 state mismatch");
+    assert_eq!(v2.to_value(), generic, "fresh v2 state mismatch");
     for (tick, inputs) in inputs_per_tick.iter().enumerate() {
         let tick = tick + 1;
         generic = step_in_place_cached(&mut generic, inputs, &admin, map, gs, &mut cache);
-        exact.step(inputs, map);
-        fast.step(inputs, map);
+        v1.step(inputs, map);
+        v2.step(inputs, map);
         assert_eq!(
-            exact.to_value(),
+            v1.to_value(),
             generic,
-            "typed state diverged at tick {tick}"
+            "v1 state diverged from generic at tick {tick}"
         );
-        let dev = scenario_max_position_deviation(&fast.to_value(), &generic);
-        if dev > max_dev {
-            max_dev = dev;
-        }
+        assert_eq!(
+            v2.to_value(),
+            generic,
+            "v2 state diverged from generic at tick {tick}"
+        );
     }
-    assert!(
-        max_dev <= fast_tolerance,
-        "fast engine deviation {max_dev} exceeded tolerance {fast_tolerance} over {} ticks",
-        inputs_per_tick.len()
-    );
 }
 
 fn wdb_ball_collision_state(map: &MapFile) -> (Value, Value) {
@@ -303,10 +284,10 @@ fn wdb_ball_collision_2v2() {
     let inputs: Vec<Option<SimInput>> = vec![Some(SimInput::default()); 4];
     let ticks = 120;
     let inputs_per_tick: Vec<Vec<Option<SimInput>>> = (0..ticks).map(|_| inputs.clone()).collect();
-    diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs_per_tick, 10.0);
+    diff_scenario_v1_and_v2(&map, &gs, &initial, &inputs_per_tick);
     // Sanity: the ball moved along +x toward the red offense side.
     let admin = json!({});
-    let mut sim = Simulation::new(&initial, &map, &gs, &admin);
+    let mut sim = V1Simulation::new(&initial, &map, &gs, &admin);
     for inputs in &inputs_per_tick {
         sim.step(inputs, &map);
     }
@@ -372,7 +353,7 @@ fn wdb_ball_grapple_y0() {
     let map = MapFile::load(wdb).expect("WDB map");
     let (initial, gs) = wdb_ball_grapple_initial(&map, 0.0);
     let inputs = wdb_ball_grapple_inputs(60);
-    diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, 10.0);
+    diff_scenario_v1_and_v2(&map, &gs, &initial, &inputs);
 }
 
 #[test]
@@ -384,15 +365,15 @@ fn wdb_ball_grapple_y150() {
     let map = MapFile::load(wdb).expect("WDB map");
     let (initial, gs) = wdb_ball_grapple_initial(&map, 150.0);
     let inputs = wdb_ball_grapple_inputs(60);
-    diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, 10.0);
+    diff_scenario_v1_and_v2(&map, &gs, &initial, &inputs);
 }
 
 /// Replays the input log recorded from the web app, starting from the web
 /// server's default WDB state. The player grapples the ball, swings into the
-/// centre barrier, and the ball picks up spin; the fast engine then diverges
-/// from the exact engine.
+/// centre barrier, and the ball picks up spin; v1 and v2 must remain
+/// bit-identical.
 #[test]
-fn wdb_spinning_ball_web_input_log_fast() {
+fn wdb_spinning_ball_web_input_log_parity() {
     let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
     if !wdb.exists() {
         return;
@@ -417,15 +398,14 @@ fn wdb_spinning_ball_web_input_log_fast() {
         })
         .collect();
     // 10 map pixels, converted to world units.
-    let tolerance = 10.0 / map.physics.ppm;
-    diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, tolerance);
+    diff_scenario_v1_and_v2(&map, &gs, &initial, &inputs);
 }
 
 /// Replays input_log_0_61.json (web app default WDB state, tps 5, 61 ticks).
-/// The player grapples near the centre barrier and swings off it; the fast
-/// engine must stay within a 10 px position bound.
+/// The player grapples near the centre barrier and swings off it; v1 and v2
+/// must remain bit-identical.
 #[test]
-fn wdb_web_input_log_61_fast() {
+fn wdb_web_input_log_61_parity() {
     let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
     if !wdb.exists() {
         return;
@@ -447,15 +427,14 @@ fn wdb_web_input_log_61_fast() {
             ))]
         })
         .collect();
-    let tolerance = 10.0 / map.physics.ppm;
-    diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, tolerance);
+    diff_scenario_v1_and_v2(&map, &gs, &initial, &inputs);
 }
 
 /// Replays input_log_0_423.json (web app default WDB state, tps 30, 423 ticks).
 /// The ball rolls across the floor seam while grappling; contact ordering must
 /// match the reference tree query order.
 #[test]
-fn wdb_web_input_log_423_fast() {
+fn wdb_web_input_log_423_parity() {
     let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
     if !wdb.exists() {
         return;
@@ -477,15 +456,14 @@ fn wdb_web_input_log_423_fast() {
             ))]
         })
         .collect();
-    let tolerance = 10.0 / map.physics.ppm;
-    diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, tolerance);
+    diff_scenario_v1_and_v2(&map, &gs, &initial, &inputs);
 }
 
 /// Replays input_log_0_197.json (web app default WDB state, tps 30, 197 ticks).
 /// Small per-step trig skips on the floor/ball must not accumulate into a
 /// different trajectory during the floor grapple.
 #[test]
-fn wdb_web_input_log_197_fast() {
+fn wdb_web_input_log_197_parity() {
     let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
     if !wdb.exists() {
         return;
@@ -507,14 +485,12 @@ fn wdb_web_input_log_197_fast() {
             ))]
         })
         .collect();
-    let tolerance = 10.0 / map.physics.ppm;
-    diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, tolerance);
+    diff_scenario_v1_and_v2(&map, &gs, &initial, &inputs);
 }
 
-/// A disc at max speed into a ramp/floor stays accurate within the 1% / 10 px
-/// fast-engine tolerance.
+/// A disc at max speed into a ramp/floor matches bit-for-bit between v1 and v2.
 #[test]
-fn wdb_disc_ramp_impact_fast() {
+fn wdb_disc_ramp_impact_parity() {
     let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
     if !wdb.exists() {
         return;
@@ -536,9 +512,9 @@ fn wdb_disc_ramp_impact_fast() {
     initial["discs"][1]["xv"] = json!(0.0);
     initial["discs"][1]["yv"] = json!(60.0);
     let inputs = vec![vec![Some(SimInput::default()), Some(SimInput::default())]; 60];
-    diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, 10.0);
+    diff_scenario_v1_and_v2(&map, &gs, &initial, &inputs);
     let admin = json!({});
-    let mut sim = Simulation::new(&initial, &map, &gs, &admin);
+    let mut sim = V1Simulation::new(&initial, &map, &gs, &admin);
     for inputs in &inputs {
         sim.step(inputs, &map);
     }
@@ -553,7 +529,7 @@ fn wdb_disc_ramp_impact_fast() {
 /// the right wall. Both tick endpoints are clear of the wall, so without
 /// sub-tick collision the disc tunnels through the corner.
 #[test]
-fn wdb_disc_wall_corner_impact_fast() {
+fn wdb_disc_wall_corner_impact_parity() {
     let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
     if !wdb.exists() {
         return;
@@ -581,9 +557,9 @@ fn wdb_disc_wall_corner_impact_fast() {
     initial["discs"][1]["xv"] = json!(speed);
     initial["discs"][1]["yv"] = json!(speed);
     let inputs = vec![vec![Some(SimInput::default()), Some(SimInput::default())]; 60];
-    diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, 10.0);
+    diff_scenario_v1_and_v2(&map, &gs, &initial, &inputs);
     let admin = json!({});
-    let mut sim = Simulation::new(&initial, &map, &gs, &admin);
+    let mut sim = V1Simulation::new(&initial, &map, &gs, &admin);
     for inputs in &inputs {
         sim.step(inputs, &map);
     }
@@ -597,9 +573,9 @@ fn wdb_disc_wall_corner_impact_fast() {
 /// Red player starts on the inner face of the right wall just above its
 /// bottom corner and grapples onto the wall (action2 held). Gravity drops the
 /// player into the corner, where it repeatedly hits the corner and bounces.
-/// The fast engine diverges from the exact engine at the corner.
+/// Both engines must remain bit-identical at the corner.
 #[test]
-fn wdb_wall_corner_grapple_fast() {
+fn wdb_wall_corner_grapple_parity() {
     let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
     if !wdb.exists() {
         return;
@@ -628,7 +604,7 @@ fn wdb_wall_corner_grapple_fast() {
     let inputs = vec![vec![blue, red]; 160];
     // Sanity: the player grappled and dropped into the wall corner.
     let admin = json!({});
-    let mut sim = Simulation::new(&initial, &map, &gs, &admin);
+    let mut sim = V1Simulation::new(&initial, &map, &gs, &admin);
     let mut max_y = initial["discs"][1]["y"].as_f64().unwrap();
     let mut grappled = false;
     for inputs in &inputs {
@@ -644,7 +620,7 @@ fn wdb_wall_corner_grapple_fast() {
         max_y > wall_bottom,
         "red disc should have dropped into the wall corner"
     );
-    diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, 10.0);
+    diff_scenario_v1_and_v2(&map, &gs, &initial, &inputs);
 }
 
 fn test_map(extra_fixture: &str, extra_body: &str, extra_shapes: &str, cap: &str) -> MapFile {

@@ -158,7 +158,7 @@ pub fn step(
 }
 
 /// In-place variant of [`step`]: consumes `state_slot` and returns the next
-/// state. The persistent typed API (`Simulation`) avoids JSON entirely.
+/// state. The persistent typed API (`V1Simulation`) avoids JSON entirely.
 pub fn step_in_place(
     state_slot: &mut Value,
     inputs: &[Option<SimInput>],

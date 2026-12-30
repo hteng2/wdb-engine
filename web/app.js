@@ -18,8 +18,8 @@
     let ws = null;
     let connected = false;
     let mapData = null;
-    let exactState = { bodies: [], discs: [], projectiles: [] };
-    let fastState = { bodies: [], discs: [], projectiles: [] };
+    let v1State = { bodies: [], discs: [], projectiles: [] };
+    let v2State = { bodies: [], discs: [], projectiles: [] };
     let tick = 0;
     let tps = Number(tpsInput.value) || DEFAULT_TPS;
     let paused = false;
@@ -75,7 +75,7 @@
             tps.toFixed(tps % 1 === 0 ? 0 : 1) +
             " tps" +
             (paused ? " · paused" : " · running");
-        const player = exactState.discs.find(function (d) {
+        const player = v1State.discs.find(function (d) {
             return d;
         });
         grappleEl.textContent = player
@@ -94,8 +94,8 @@
         if (typeof msg.tps === "number") tps = msg.tps;
         if (typeof msg.paused === "boolean") paused = msg.paused;
         if (msg.map) mapData = msg.map;
-        if (msg.exact) exactState = msg.exact;
-        if (msg.fast) fastState = msg.fast;
+        if (msg.v1) v1State = msg.v1;
+        if (msg.v2) v2State = msg.v2;
         if (msg.fullState) {
             logBaseTick = tick;
             logStartState = msg.fullState;
@@ -107,9 +107,9 @@
                     typeof msg.inputBits === "number" ? msg.inputBits : 0;
             }
         }
-        if (msg.bodies) exactState.bodies = msg.bodies;
-        if (msg.discs) exactState.discs = msg.discs;
-        if (msg.projectiles) exactState.projectiles = msg.projectiles;
+        if (msg.bodies) v1State.bodies = msg.bodies;
+        if (msg.discs) v1State.discs = msg.discs;
+        if (msg.projectiles) v1State.projectiles = msg.projectiles;
         updateToolbar();
         render();
     }
@@ -335,17 +335,17 @@
         // State coordinates are (map_pixels + (365, 250)) / ppm, so multiplying by
         // ppm maps directly to the 730x500 canvas in screen pixels.
         ctx.setTransform(cache.ppm, 0, 0, cache.ppm, 0, 0);
-        // Draw the map for both engines before the discs so the fast map ghost
-        // cannot wash out the exact discs.
-        drawMap(ctx, cache, exactState.bodies);
+        // Draw the map for both engines before the discs so the v2 map ghost
+        // cannot wash out the v1 discs.
+        drawMap(ctx, cache, v1State.bodies);
         ctx.globalAlpha = 0.5;
-        drawMap(ctx, cache, fastState.bodies);
+        drawMap(ctx, cache, v2State.bodies);
         ctx.globalAlpha = 1;
-        drawDiscs(ctx, exactState);
-        drawProjectiles(ctx, exactState);
+        drawDiscs(ctx, v1State);
+        drawProjectiles(ctx, v1State);
         ctx.globalAlpha = 0.5;
-        drawDiscs(ctx, fastState);
-        drawProjectiles(ctx, fastState);
+        drawDiscs(ctx, v2State);
+        drawProjectiles(ctx, v2State);
         ctx.globalAlpha = 1;
     }
 

@@ -7,7 +7,7 @@ task; report benchmarked performance every 5th task.
 
 ## Open tasks
 
-### Exact engine
+### V1 engine
 
 - [ ] **11. Remaining game-state/world integration.** `step_typed` 13.4% +
       `step_with_begin` closure 2.9% (~16%); split per-tick setup, joint
@@ -23,7 +23,7 @@ task; report benchmarked performance every 5th task.
 
 ### V2 engine
 
-V2 is bit-identical to exact. Optimize only with changes verified against exact
+V2 is bit-identical to V1. Optimize only with changes verified against V1
 equality on every replay frame. Profile with callgrind on one 1v2 replay
 (`valgrind --tool=callgrind`, release + debuginfo) and benchmark with pinned
 `replay_throughput --engine v2 --iters 10`.
@@ -63,14 +63,13 @@ equality on every replay frame. Profile with callgrind on one 1v2 replay
       slice indexing. Replay 393347: rebuild 7.00M -> 6.88M instructions;
       step loop 28.57M -> 28.50M; total 50.35M -> 50.27M; all 21 replays
       bit-identical.
-- [x] **V2-7. Skip redundant map-body state sync on steady ticks.** Track
-      when the persistent world map-body tail already matches the written-back
-      typed `state.physics.bodies` tail (cleared on engine reset/restart). On
-      steady reused ticks, skip reading/rewriting every map body transform,
-      cached static AABB, and fixture vector, while still applying constant
-      forces and mapping slots. Replay 393347: `step_typed` 34.64M -> 33.91M
-      instructions (-2.1%); total 50.27M -> 49.54M (-1.45%); all 21 replays
-      bit-identical.
+- [x] **V2-7. Skip redundant map-body state sync on steady ticks (REVERTED).**
+      Tracking when the persistent world map-body tail already matched the
+      written-back typed state originally gave `step_typed` 34.64M -> 33.91M
+      instructions (-2.1%), but the skip path is not bit-identical on the
+      expanded replay set: 1v1 replay `bonkverse-replay-5-752572.json`
+      diverged at frame 95 (`physics.bodies[2].p[0]`). Reverted to re-syncing
+      map bodies every tick.
 - [x] **V2-8. SSE2 dynamic-tree insertion center math.** Keep doubled
       AABB centers (`lo + hi`) packed as two f64 lanes on x86_64 and compute
       the L1 insertion norms with packed add/sub/abs while preserving the
@@ -93,24 +92,16 @@ equality on every replay frame. Profile with callgrind on one 1v2 replay
 - [ ] Evaluate compiled-map static candidate tables and no-op elision only
       when bitwise-equivalent.
 
-### Fast engine
-
-- No open tasks currently. Current profile hotspots remain `step_typed` ~18%,
-  `solve_contact_position` ~8%, `solve_joint_position` ~6%,
-  `detect_contacts` ~4%, `synchronize_body` ~4%, `__sincos_fma` ~4%,
-  `distance_gjk` ~3.7%.
-
 ## Validation checklist per task
 
 - [ ] `cargo build --release --offline --all-targets`
 - [ ] `cargo test --offline` (tests, including parity checks)
-- [ ] Replay parity: `work/check_replays.sh` (every unique replay, exact vs
-      generic reference; must end with all replays matching)
-- [ ] Fast accuracy: synthetic 10 px tolerance tests pass; replay 60-tick
-      rewind/presence metrics do not regress
+- [ ] Replay parity: `work/check_replays.sh` (latest 20 per team size vs
+      generic, full set V1 vs V2; ignores visual-only `shk`; must end with all
+      replays matching)
 - [ ] 200-tick 2v2 JS long-parity checkpoint match when physics/broadphase
       changes
-- [ ] Throughput before/after on `replay_throughput --engine exact|fast`
+- [ ] Throughput before/after on `replay_throughput --engine v1|v2`
       (benchmarks separate from tests)
 - [ ] Profile again with `perf record -e cpu_core/cycles/u -F 4000`
 - [ ] Commit after every task (one commit per task)

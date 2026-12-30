@@ -1,7 +1,7 @@
 # Engine and physics notes
 
 Reference notes for future work on `wdb-engine`. This file collects the
-architecture, behavioral findings, bit-exactness constraints, fast-engine
+architecture, behavioral findings, bit-exactness constraints, V1/V2 engine
 tradeoffs, and reproducible benchmarks.
 
 ## What this project is
@@ -11,20 +11,19 @@ tradeoffs, and reproducible benchmarks.
 - The canonical simulation state is the serialized `GameState` JSON (`Value`).
   `SimState` is a typed mirror used internally; JSON is only converted at the
   API boundary.
-- `Simulation` is the **exact** engine: output JSON is bit-identical to the
-  generic reference port (`step_in_place_cached`), and matches the reference JS
-  behavior for the tested scenarios.
-- `FastSimulation` is the **fast** engine: same API and state, but it swaps in
-  WDB-oriented broadphase/TOI optimizations and intentionally allows tiny
-  floating-point divergence. It is validated primarily on the WDB map in
-  teams-enabled grapple mode (`mo = "sp"`).
+- `V1Simulation` is the **V1** reference-compatible engine: output JSON is
+  bit-identical to the generic reference port (`step_in_place_cached`), and
+  matches the reference JS behavior for the tested scenarios.
+- `V2Simulation` is the independent **V2** second-generation engine with its own
+  compiled-map/runtime/state/physics modules. It is bit-identical to V1 on
+  replay frames excluding the visual-only `shk` screen-shake field.
 
 ## Reference architecture and how it is mirrored
 
 - The original `GameState.step` rebuilds bodies, fixtures and joints from the
   serialized state every tick (it does not keep a Box2D world across frames).
   The engine mirrors that contract so any serialized state can be resumed.
-- Internally, `Simulation` keeps a persistent `World` and `StepCache` and
+- Internally, `V1Simulation` keeps a persistent `World` and `StepCache` and
   reuses body/fixture storage for speed, but resets per-tick state and rebuilds
   the logical world in the same order as the reference. `MapSim` is the more
   restricted typed driver for map-physics-only rollouts (no discs/players,
@@ -239,10 +238,10 @@ operation order, not just its formulas:
     - Post-solve impulses drive cam shake, grapple cancellation, and death
       effects; they must be emitted in solver call order.
 
-## Fast-engine optimizations currently in place
+## Legacy fast-engine optimizations (historical; engine removed)
 
-All of these are validated against the exact engine; the exact engine keeps
-bit-identical behavior (except the fast-only `fast_mode` fields).
+The former fast engine was replaced by `V2Simulation`. These notes are kept
+only as background on the old approximation experiments.
 
 1. **Persistent typed state and body/fixture reuse** — no JSON parsing or
    allocation per tick; reusable `StepScratch`/`StepCache`.
@@ -324,34 +323,26 @@ benchmark and WDB replay. Wall-clock throughput varies with thermal state;
 cargo build --offline --release --all-targets
 cargo test --offline
 
-# Reference replay accuracy (WDB)
+# Replay parity (V1 vs V2 and optionally generic reference)
 cargo bench --offline --bench replay_bench -- \
-    --replay replays/bonkverse-replay-6-392871.json
-
-# Synthetic accuracy + throughput, both engines side by side
-taskset -c 0 cargo bench --offline --bench fast_mismatch -- \
-    --blue 2 --red 2 --rounds 5 --round-ticks 80 --frames 80 \
-    --windows 16 --horizon 60 --speed-ticks 120000 \
-    --speed-engine both --mode sp --hold-grapple
+    --replay replays/2v2/bonkverse-replay-5-620409.json --check all
 ```
 
-- `benches/replay_bench.rs` decodes replay inputs, runs the generic reference
-  (`step_in_place_cached`), exact `Simulation`, and `FastSimulation`, and
-  reports deviation, death frames, reset counts, and 60-tick rewind windows.
+- `benches/replay_bench.rs` decodes replay inputs and checks V1 vs V2 canonical
+  state bit-equality (ignoring visual-only `shk`) plus V1 vs the generic
+  reference (`step_in_place_cached`, ignoring top-level `mm` and `shk`).
 - Replay input payload format: base64-decoded stream of big-endian
   `u16 count`, then `count` records of `u16 player_slot`, `u32 frame`,
   `u8 bits`. Records are state-change events: each event updates the player’s
   held input bits for that frame and all following frames until that player’s
   next event. `es` is the number of frames. Input bits are the `SimInput`
   encoding above (`left=1,right=2,up=4,down=8,action=16,action2=32`).
-- `benches/replay_throughput.rs` deduplicates and groups `replays/*.json` by
-  team size (blue = team 3, red = team 2; unordered buckets such as `2v3`),
+- `benches/replay_throughput.rs` recursively deduplicates and groups
+  `replays/**/*.json` by team size (blue = team 3, red = team 2; unordered
+  buckets such as `2v3`, matching the `replays/<x>v<y>/` folders),
   steps each replay's full input stream `--iters` times, and reports mean and
-  aggregate ticks/s per bucket for both the exact and fast engines.
-- `benches/fast_mismatch.rs` generates deterministic random-input rounds,
-  compares exact vs fast over 60-tick rewind windows, and benchmarks both
-  engines.
-- Existing unit tests cover: exact vs generic round resets and admin changes,
+  aggregate ticks/s per bucket for V1 and V2.
+- Existing unit tests cover: V1 vs generic round resets and admin changes,
   WDB 2v2 Bonk/Grapple, arrows, cap zones, WDB ball collision/grapple/
   ramp/wall corner cases, spawn/team assignment, map codec roundtrip, physics
   circles/boxes/joints/mass/TOI.
@@ -360,18 +351,16 @@ taskset -c 0 cargo bench --offline --bench fast_mismatch -- \
 
 ## Known caveats / scope limits
 
-- The fast engine is tuned and validated for WDB, teams enabled, grapple mode;
-  do not assume its tolerances on arbitrary maps/modes. Use `Simulation`
-  (exact) for bit-exact or untested scenarios.
-- `FastSimulation` still shares most code with the exact engine, but its
-  fast-only trig tolerance and flat broadphase intentionally trade tiny
-  floating-point differences for speed. If a task requires strict reference
-  parity, do not enable `fast_contacts`.
+- V2 compiles map physics from the starting state’s `physics` payload, matching
+  V1; reset construction uses the map defaults. Some replay states carry
+  different fixture flags (`np`/`ng`) than the local map file.
+- Replay parity ignores the visual-only `shk` screen-shake field; every other
+  serialized state field must match bit-for-bit between V1 and V2.
 - `StepCache` is tied to a map’s compiled layout; do not reuse one cache
   concurrently across maps/threads. Reuse it sequentially for the same map or
   let the cache rebuild on `MapFile` identity change.
-- `Simulation`/`FastSimulation` capture `game_settings` and `admin` at
+- `V1Simulation`/`V2Simulation` capture `game_settings` and `admin` at
   construction; changing them mid-rollout requires constructing a new handle
   from the current state.
-- `Simulation::restart()` resets to the state passed at construction, not to
-  the most recent round-reset state.
+- `V1Simulation::restart()`/`V2Simulation::restart()` reset to the state passed
+  at construction, not to the most recent round-reset state.

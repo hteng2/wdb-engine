@@ -10,9 +10,9 @@
 //!   --tps N            initial ticks per second (default 30)
 
 use bonk_game::game::map::MapFile;
-use bonk_game::game::simulation::{
-    create_new_state, FastSimulation, SimInput, SimState, Simulation,
-};
+use bonk_game::game::simulation::{create_new_state, SimInput, SimState, V1Simulation};
+use bonk_game::game::v2::state::V2State;
+use bonk_game::game::v2::V2Simulation;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
@@ -107,8 +107,8 @@ struct Client {
 }
 
 struct Shared {
-    sim: Simulation,
-    fast: FastSimulation,
+    v1: V1Simulation,
+    v2: V2Simulation,
     map: Arc<MapFile>,
     initial: Value,
     gs: Value,
@@ -124,12 +124,12 @@ struct Shared {
 
 impl Shared {
     fn new(map: Arc<MapFile>, seed: WorldSeed, tps: f64) -> Self {
-        let sim = Simulation::new(&seed.initial, &map, &seed.gs, &seed.admin);
-        let fast = FastSimulation::new(&seed.initial, &map, &seed.gs, &seed.admin);
+        let v1 = V1Simulation::new(&seed.initial, &map, &seed.gs, &seed.admin);
+        let v2 = V2Simulation::new(&seed.initial, &map, &seed.gs, &seed.admin);
         let map_view = map_view_from_initial(&seed.initial);
         Self {
-            sim,
-            fast,
+            v1,
+            v2,
             map,
             initial: seed.initial,
             gs: seed.gs,
@@ -146,12 +146,41 @@ impl Shared {
 
     fn step_once(&mut self) {
         let input = SimInput::from_bits(self.input_bits);
-        self.sim.step(&[Some(input)], &self.map);
-        self.fast.step(&[Some(input)], &self.map);
+        self.v1.step(&[Some(input)], &self.map);
+        self.v2.step(&[Some(input)], &self.map);
         self.tick += 1;
     }
 
-    fn compact_state_of(state: &SimState) -> Value {
+    fn compact_disc(
+        x: f64,
+        y: f64,
+        a: f64,
+        team: i64,
+        heavy: bool,
+        action2: bool,
+        stamina: f64,
+        swing: Option<(i64, [f64; 2], f64)>,
+    ) -> Value {
+        json!({
+            "x": x,
+            "y": y,
+            "a": a,
+            "team": team,
+            "heavy": heavy,
+            "action2": action2,
+            "stamina": stamina,
+            "swing": match swing {
+                Some((map_body, local_anchor, rope_length)) => json!({
+                    "mapBody": map_body,
+                    "localAnchor": [local_anchor[0], local_anchor[1]],
+                    "ropeLength": rope_length,
+                }),
+                None => Value::Null,
+            },
+        })
+    }
+
+    fn compact_state_of_v1(state: &SimState) -> Value {
         let bodies: Vec<Value> = state
             .physics
             .bodies
@@ -165,23 +194,62 @@ impl Shared {
             .discs
             .iter()
             .map(|d| match d {
-                Some(d) => json!({
-                    "x": d.x,
-                    "y": d.y,
-                    "a": d.a,
-                    "team": d.team,
-                    "heavy": d.a1,
-                    "action2": d.a2,
-                    "stamina": d.stamina,
-                    "swing": match &d.swing {
-                        Some(s) => json!({
-                            "mapBody": s.map_body,
-                            "localAnchor": [s.local_anchor[0], s.local_anchor[1]],
-                            "ropeLength": s.rope_length,
-                        }),
-                        None => Value::Null,
-                    },
-                }),
+                Some(d) => Self::compact_disc(
+                    d.x,
+                    d.y,
+                    d.a,
+                    d.team,
+                    d.a1,
+                    d.a2,
+                    d.stamina,
+                    d.swing
+                        .as_ref()
+                        .map(|s| (s.map_body, s.local_anchor, s.rope_length)),
+                ),
+                None => Value::Null,
+            })
+            .collect();
+        let projectiles: Vec<Value> = state
+            .projectiles
+            .iter()
+            .map(|p| match p {
+                Some(p) => json!([p.x, p.y, p.team]),
+                None => Value::Null,
+            })
+            .collect();
+        json!({
+            "bodies": bodies,
+            "discs": discs,
+            "projectiles": projectiles,
+        })
+    }
+
+    fn compact_state_of_v2(state: &V2State) -> Value {
+        let bodies: Vec<Value> = state
+            .physics
+            .bodies
+            .iter()
+            .map(|b| match b {
+                Some(b) => json!([b.p.x, b.p.y, b.a]),
+                None => Value::Null,
+            })
+            .collect();
+        let discs: Vec<Value> = state
+            .discs
+            .iter()
+            .map(|d| match d {
+                Some(d) => Self::compact_disc(
+                    d.x,
+                    d.y,
+                    d.a,
+                    d.team,
+                    d.a1,
+                    d.a2,
+                    d.stamina,
+                    d.swing
+                        .as_ref()
+                        .map(|s| (s.map_body, s.local_anchor, s.rope_length)),
+                ),
                 None => Value::Null,
             })
             .collect();
@@ -207,15 +275,15 @@ impl Shared {
         msg.insert("tps".into(), Value::from(self.tps));
         msg.insert("paused".into(), Value::from(self.paused));
         msg.insert("inputBits".into(), Value::from(self.input_bits));
-        msg.insert("exact".into(), Self::compact_state_of(self.sim.state()));
-        msg.insert("fast".into(), Self::compact_state_of(self.fast.state()));
+        msg.insert("v1".into(), Self::compact_state_of_v1(self.v1.state()));
+        msg.insert("v2".into(), Self::compact_state_of_v2(self.v2.state()));
         msg
     }
 
     fn state_message(&self, kind: &str, include_full: bool) -> String {
         let mut msg = self.base_message(kind);
         if include_full {
-            msg.insert("fullState".into(), self.sim.to_value());
+            msg.insert("fullState".into(), self.v1.to_value());
         }
         Value::Object(msg).to_string()
     }
@@ -224,7 +292,7 @@ impl Shared {
         let mut msg = self.base_message("hello");
         msg.insert("map".into(), self.map_view.clone());
         msg.insert("gs".into(), self.gs.clone());
-        msg.insert("fullState".into(), self.sim.to_value());
+        msg.insert("fullState".into(), self.v1.to_value());
         Value::Object(msg).to_string()
     }
 
@@ -243,8 +311,8 @@ impl Shared {
     }
 
     fn reset(&mut self) {
-        self.sim = Simulation::new(&self.initial, &self.map, &self.gs, &self.admin);
-        self.fast = FastSimulation::new(&self.initial, &self.map, &self.gs, &self.admin);
+        self.v1 = V1Simulation::new(&self.initial, &self.map, &self.gs, &self.admin);
+        self.v2 = V2Simulation::new(&self.initial, &self.map, &self.gs, &self.admin);
         self.tick = 0;
         let text = self.state_message("state", true);
         self.broadcast(text);

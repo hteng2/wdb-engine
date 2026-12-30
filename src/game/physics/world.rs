@@ -2248,7 +2248,7 @@ impl World {
 
     fn build_contact_infos_into(&self, out: &mut Vec<ContactInfo>) {
         for c in &self.solver_contacts {
-            // Simulation callbacks consume only contact ids/death flags; the
+            // V1Simulation callbacks consume only contact ids/death flags; the
             // normal/penetration fields are not part of the serialized state.
             out.push(ContactInfo {
                 a: c.a,

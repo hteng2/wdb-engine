@@ -8,7 +8,7 @@
 //!   bonk_bench [--ticks N] [--map FILE.json] [--allocs] [--player-suite]
 
 use bonk_game::game::map::MapFile;
-use bonk_game::game::simulation::{create_new_state, MapSim, SimInput, Simulation};
+use bonk_game::game::simulation::{create_new_state, MapSim, SimInput, V1Simulation};
 use serde_json::json;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::{Path, PathBuf};
@@ -111,7 +111,7 @@ fn run_player_benchmark(
     // Benchmark rounds start immediately (no unfreeze countdown or finish timer).
     initial["ftu"] = json!(-1);
     initial["fte"] = json!(-1);
-    let mut sim = Simulation::new(&initial, map, &gs, &admin);
+    let mut sim = V1Simulation::new(&initial, map, &gs, &admin);
     let player_count = blue + red;
     let mut inputs: Vec<Option<SimInput>> = vec![None; player_count];
     let mut resets: u64 = 0;

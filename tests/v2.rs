@@ -1,5 +1,5 @@
 use bonk_game::game::map::MapFile;
-use bonk_game::game::simulation::{create_new_state, SimInput, Simulation};
+use bonk_game::game::simulation::{create_new_state, SimInput, V1Simulation};
 use bonk_game::game::v2::map::CompiledMap;
 use bonk_game::game::v2::state::V2State;
 use bonk_game::game::v2::{V2Engine, V2Simulation};
@@ -88,38 +88,38 @@ fn assert_same_every_tick(
 ) {
     let admin = json!({});
     let compiled = CompiledMap::new(map);
-    let mut exact = Simulation::new(initial, map, gs, &admin);
+    let mut v1 = V1Simulation::new(initial, map, gs, &admin);
     let mut v2 = V2Simulation::new(initial, map, gs, &admin);
-    assert_eq!(v2.to_value(), exact.to_value(), "fresh state mismatch");
+    assert_eq!(v2.to_value(), v1.to_value(), "fresh state mismatch");
     assert_eq!(v2.to_value(), *initial, "fresh state changed template");
 
     for (tick, inputs) in inputs_per_tick.iter().enumerate() {
-        exact.step(inputs, map);
+        v1.step(inputs, map);
         v2.step(inputs, map);
         assert_eq!(
             v2.to_value(),
-            exact.to_value(),
+            v1.to_value(),
             "V2 state diverged at tick {}",
             tick + 1
         );
-        let v2_state = V2State::from_canonical(exact.state());
+        let v2_state = V2State::from_canonical(v1.state());
         let v2_value = v2_state.to_value(initial, &compiled);
-        let exact_value = exact.to_value();
-        // On a round-reset tick the exact engine returns the lazily built
+        let v1_value = v1.to_value();
+        // On a round-reset tick the v1 engine returns the lazily built
         // reset state directly instead of serializing the typed state. The
         // reset template bridge follows in the gameplay migration step.
-        if exact_value.get("dontInterpolate") != Some(&Value::Bool(true)) {
+        if v1_value.get("dontInterpolate") != Some(&Value::Bool(true)) {
             assert_eq!(
                 v2_value,
-                exact_value,
+                v1_value,
                 "V2 wire state diverged at tick {}: {}",
                 tick + 1,
-                first_difference(&v2_value, &exact_value, "$").unwrap_or_default()
+                first_difference(&v2_value, &v1_value, "$").unwrap_or_default()
             );
         }
         assert_eq!(
             v2.has_new_death(),
-            exact.has_new_death(),
+            v1.has_new_death(),
             "V2 death flag diverged at tick {}",
             tick + 1
         );
@@ -127,7 +127,35 @@ fn assert_same_every_tick(
 }
 
 #[test]
-fn v2_matches_exact_on_synthetic_map_every_tick() {
+fn v2_uses_state_physics_payload() {
+    let map = test_map();
+    let gs = json!({"mo":"b","tea":true,"bal":[]});
+    let players = json!([{"id":0,"team":2},{"id":1,"team":3}]);
+    let mut initial = create_new_state(&players, &map, 0, None, &gs, false, false);
+    initial["ftu"] = json!(-1);
+    initial["fte"] = json!(-1);
+    // Diverge the serialized state's fixture flags from the local map file.
+    initial["physics"]["fixtures"][0]["np"] = json!(true);
+
+    let admin = json!({});
+    let mut v1 = V1Simulation::new(&initial, &map, &gs, &admin);
+    let mut v2 = V2Simulation::new(&initial, &map, &gs, &admin);
+    for tick in 1..=90 {
+        let inputs: Vec<Option<SimInput>> = (0..2)
+            .map(|player| Some(SimInput::from_bits(action_bits(11, tick, player))))
+            .collect();
+        v1.step(&inputs, &map);
+        v2.step(&inputs, &map);
+        assert_eq!(
+            v2.to_value(),
+            v1.to_value(),
+            "V2 state diverged at tick {tick} with non-default state physics"
+        );
+    }
+}
+
+#[test]
+fn v2_matches_v1_on_synthetic_map_every_tick() {
     let map = test_map();
     let gs = json!({"mo":"b","tea":true,"bal":[]});
     let players = json!([{"id":0,"team":2},{"id":1,"team":3}]);
@@ -163,7 +191,7 @@ fn v2_compiled_map_matches_wdb_layout() {
 }
 
 #[test]
-fn v2_matches_exact_on_wdb_input_log_every_tick() {
+fn v2_matches_v1_on_wdb_input_log_every_tick() {
     let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
     if !wdb.exists() {
         return;
@@ -193,11 +221,11 @@ fn v2_matches_exact_on_wdb_input_log_every_tick() {
     for inputs in &inputs {
         engine.step(inputs);
     }
-    let mut exact = Simulation::new(&initial, &map, &gs, &admin);
+    let mut v1 = V1Simulation::new(&initial, &map, &gs, &admin);
     for inputs in &inputs {
-        exact.step(inputs, &map);
+        v1.step(inputs, &map);
     }
-    assert_eq!(engine.to_value(), exact.to_value());
+    assert_eq!(engine.to_value(), v1.to_value());
     assert_eq!(
         engine.compiled_map().fixture_count(),
         map.physics.fixtures.len()
