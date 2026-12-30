@@ -23,12 +23,20 @@ task; report benchmarked performance every 5th task.
 
 ### V2 engine
 
-V2 is bit-identical to exact and currently matches exact throughput. Optimize
-only with changes verified against exact equality on every replay frame.
+V2 is bit-identical to exact. Optimize only with changes verified against exact
+equality on every replay frame. Profile with callgrind on one 1v2 replay
+(`valgrind --tool=callgrind`, release + debuginfo) and benchmark with pinned
+`replay_throughput --engine v2 --iters 10`.
 
-- [ ] Profile V2 (`perf record -e cpu_core/cycles/u -F 4000`) and target the
-      top step_core, dynamics-tree broadphase, contact position solver, joint
-      position solver, and TOI/GJK hotspots.
+- [x] **V2-1. Conservative TOI prune.** Run the swept-distance reject after
+      the mandatory sweep-advance side effect in `solve_toi`. Reduces
+      `compute_toi_pair` instructions ~13%; total callgrind instructions
+      54.52M -> 54.38M; all 21 replays bit-identical.
+- [x] **V2-2. TreeNode center cache (reverted).** Caching `lo+hi` per tree node
+      increased total instructions 54.38M -> 54.66M (extra writes/copies), so
+      reverted.
+- [ ] Fix V2 round-reset path to reuse cached typed physics template instead
+      of reparsing normalized map physics JSON on every reset.
 - [ ] Remove remaining duplicate map-descriptor/state work between
       `CompiledMap`, `MapRuntime`, and `V2State` where it is not observable.
 - [ ] Optimize dynamic-tree rebuild/query while preserving exact DFS discovery

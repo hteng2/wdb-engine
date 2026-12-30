@@ -3181,14 +3181,19 @@ impl World {
                     } else {
                         ba.sweep_t0
                     };
-                    let raw = compute_toi_pair(&self.bodies[oa], ofa, &self.bodies[ob], ofb);
-                    let mut val = raw;
-                    if raw > 0.0 && raw < 1.0 {
-                        val = (1.0 - raw) * t0 + raw;
-                        if val > 1.0 {
-                            val = 1.0;
+                    let val = if self.fast_toi_swept_reject(oa, ofa, ob, ofb) {
+                        1.0
+                    } else {
+                        let raw = compute_toi_pair(&self.bodies[oa], ofa, &self.bodies[ob], ofb);
+                        let mut val = raw;
+                        if raw > 0.0 && raw < 1.0 {
+                            val = (1.0 - raw) * t0 + raw;
+                            if val > 1.0 {
+                                val = 1.0;
+                            }
                         }
-                    }
+                        val
+                    };
                     self.contact_records[ridx].toi_cache = Some(val);
                     val
                 };
