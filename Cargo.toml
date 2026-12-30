@@ -3,6 +3,7 @@ name = "bonk-game"
 version = "0.1.0"
 edition = "2021"
 description = "Rust bonk game engine: rigid-body physics, map loading, and reference simulation"
+license = "MIT"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

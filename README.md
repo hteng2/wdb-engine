@@ -174,3 +174,7 @@ cargo build --release --offline --example long_parity
 ```
 
 Additional physics/joint parity harnesses live in `work/` (see `work/README.md`).
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).
