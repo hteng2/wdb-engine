@@ -1,85 +1,96 @@
-html, body {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: #0b0f14;
-  color: #e5e7eb;
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  font-size: 14px;
+html,
+body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0b0f14;
+    color: #e5e7eb;
+    font-family:
+        system-ui,
+        -apple-system,
+        Segoe UI,
+        Roboto,
+        sans-serif;
+    font-size: 14px;
 }
 
 body {
-  display: flex;
-  flex-direction: column;
+    display: flex;
+    flex-direction: column;
 }
 
 #toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px;
-  background: #111827;
-  border-bottom: 1px solid #1f2937;
-  flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #111827;
+    border-bottom: 1px solid #1f2937;
+    flex: 0 0 auto;
 }
 
 #toolbar button,
 #toolbar input {
-  font: inherit;
-  color: #e5e7eb;
-  background: #1f2937;
-  border: 1px solid #374151;
-  border-radius: 4px;
-  padding: 4px 10px;
+    font: inherit;
+    color: #e5e7eb;
+    background: #1f2937;
+    border: 1px solid #374151;
+    border-radius: 4px;
+    padding: 4px 10px;
 }
 
 #toolbar button {
-  cursor: pointer;
+    cursor: pointer;
 }
 
 #toolbar button:hover {
-  background: #374151;
+    background: #374151;
 }
 
 #toolbar input {
-  width: 70px;
+    width: 70px;
 }
 
 .tps-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
 #status {
-  margin-left: 8px;
-  color: #93c5fd;
-  font-variant-numeric: tabular-nums;
+    margin-left: 8px;
+    color: #93c5fd;
+    font-variant-numeric: tabular-nums;
+}
+
+#grapple {
+    color: #fde047;
+    font-variant-numeric: tabular-nums;
 }
 
 .hint {
-  margin-left: auto;
-  color: #6b7280;
-  font-size: 12px;
+    margin-left: auto;
+    color: #6b7280;
+    font-size: 12px;
 }
 
 #stage {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
 }
 
 #canvas {
-  width: min(100vw, calc((100vh - 45px) * 1.46));
-  height: auto;
-  max-height: 100%;
-  display: block;
-  background: #0f172a;
-  border: 1px solid #1f2937;
+    width: min(100vw, calc((100vh - 45px) * 1.46));
+    height: auto;
+    max-height: 100%;
+    display: block;
+    background: #0f172a;
+    border: 1px solid #1f2937;
 }

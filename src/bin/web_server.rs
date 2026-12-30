@@ -69,6 +69,7 @@ fn map_view_from_initial(initial: &Value) -> Value {
         "shapes": physics.get("shapes").cloned().unwrap_or(Value::Null),
         "fixtures": physics.get("fixtures").cloned().unwrap_or(Value::Null),
         "bodies": physics.get("bodies").cloned().unwrap_or(Value::Null),
+        "bro": physics.get("bro").cloned().unwrap_or(Value::Null),
     })
 }
 
@@ -133,7 +134,23 @@ impl Shared {
             .discs
             .iter()
             .map(|d| match d {
-                Some(d) => json!([d.x, d.y, d.a, d.team]),
+                Some(d) => json!({
+                    "x": d.x,
+                    "y": d.y,
+                    "a": d.a,
+                    "team": d.team,
+                    "heavy": d.a1,
+                    "action2": d.a2,
+                    "stamina": d.stamina,
+                    "swing": match &d.swing {
+                        Some(s) => json!({
+                            "mapBody": s.map_body,
+                            "localAnchor": [s.local_anchor[0], s.local_anchor[1]],
+                            "ropeLength": s.rope_length,
+                        }),
+                        None => Value::Null,
+                    },
+                }),
                 None => Value::Null,
             })
             .collect();

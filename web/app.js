@@ -8,6 +8,7 @@
     const stepButton = document.getElementById("step");
     const resetButton = document.getElementById("reset");
     const statusEl = document.getElementById("status");
+    const grappleEl = document.getElementById("grapple");
 
     let ws = null;
     let connected = false;
@@ -48,6 +49,21 @@
         }
     }
 
+    function fixtureColor(value) {
+        const n = Number(value);
+        const rgb = Number.isFinite(n) ? (n >>> 0) & 0xffffff : 0x4f7cac;
+        return "#" + rgb.toString(16).padStart(6, "0");
+    }
+
+    function strokeFor(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        const r = (n >> 16) & 255;
+        const g = (n >> 8) & 255;
+        const b = n & 255;
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        return lum > 140 ? "rgba(0,0,0,0.35)" : "rgba(255,255,255,0.25)";
+    }
+
     function updateToolbar() {
         if (document.activeElement !== tpsInput) {
             tpsInput.value = String(Math.round(tps));
@@ -61,6 +77,15 @@
             tps.toFixed(tps % 1 === 0 ? 0 : 1) +
             " tps" +
             (paused ? " · paused" : " · running");
+        const player = stateData.discs.find(function (d) {
+            return d;
+        });
+        if (player) {
+            grappleEl.textContent =
+                "Grapple: " + Math.round(player.stamina) + " / 1000";
+        } else {
+            grappleEl.textContent = "Grapple: —";
+        }
     }
 
     function connect() {
@@ -216,42 +241,31 @@
             ? mapData.fixtures
             : [];
         const shapes = Array.isArray(mapData.shapes) ? mapData.shapes : [];
+        const bro =
+            Array.isArray(mapData.bro) && mapData.bro.length > 0
+                ? mapData.bro
+                : mapBodies.map(function (_, i) {
+                      return i;
+                  });
 
-        for (let i = 0; i < mapBodies.length; i++) {
-            const meta = mapBodies[i];
-            const transform = stateData.bodies[i];
+        // The reference renderer walks bro in reverse (last entry drawn first).
+        for (let k = bro.length - 1; k >= 0; k--) {
+            const bi = bro[k];
+            const meta = mapBodies[bi];
+            const transform = stateData.bodies[bi];
             if (!meta || !transform) continue;
-            const name = (meta.s && meta.s.n) || "";
-            if (/background/i.test(name)) continue;
-            const type = meta.s && meta.s.type;
-            const pos = transform;
             const angle = transform.length > 2 ? transform[2] : meta.a || 0;
-
-            let fill = "#334155";
-            let stroke = "#64748b";
-            if (/blue/i.test(name)) {
-                fill = "#3b82f6";
-                stroke = "#93c5fd";
-            } else if (/red/i.test(name)) {
-                fill = "#ef4444";
-                stroke = "#fca5a5";
-            } else if (type === "d") {
-                fill = "#f97316";
-                stroke = "#fdba74";
-            } else if (type === "k") {
-                fill = "#8b5cf6";
-                stroke = "#c4b5fd";
-            }
-
             const fx = Array.isArray(meta.fx) ? meta.fx : [];
             ctx.save();
-            ctx.translate(pos[0], pos[1]);
+            ctx.translate(transform[0], transform[1]);
             ctx.rotate(angle);
             for (let j = 0; j < fx.length; j++) {
                 const fixture = fixtures[fx[j]];
                 if (!fixture) continue;
                 const shape = shapes[fixture.sh];
-                drawShape(shape, fill, stroke);
+                if (!shape) continue;
+                const fill = fixtureColor(fixture.f);
+                drawShape(shape, fill, strokeFor(fill));
             }
             ctx.restore();
         }
@@ -260,10 +274,10 @@
         for (let i = 0; i < discs.length; i++) {
             const d = discs[i];
             if (!d) continue;
-            const x = d[0];
-            const y = d[1];
-            const a = d[2] || 0;
-            const team = d[3];
+            const x = d.x;
+            const y = d.y;
+            const a = d.a || 0;
+            const team = d.team;
             const radius = 1.0;
             ctx.beginPath();
             ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -282,6 +296,36 @@
             ctx.strokeStyle = "#f8fafc";
             ctx.lineWidth = 0.1;
             ctx.stroke();
+
+            if (d.heavy) {
+                ctx.beginPath();
+                ctx.arc(x, y, radius + 0.22, 0, Math.PI * 2);
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 0.16;
+                ctx.stroke();
+            }
+
+            if (d.swing && Array.isArray(d.swing.localAnchor)) {
+                const body = stateData.bodies[d.swing.mapBody];
+                if (body) {
+                    const ba = body.length > 2 ? body[2] : 0;
+                    const cos = Math.cos(ba);
+                    const sin = Math.sin(ba);
+                    const la = d.swing.localAnchor;
+                    const gx = body[0] + la[0] * cos - la[1] * sin;
+                    const gy = body[1] + la[0] * sin + la[1] * cos;
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(gx, gy);
+                    ctx.strokeStyle = "#e2e8f0";
+                    ctx.lineWidth = 0.1;
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(gx, gy, 0.18, 0, Math.PI * 2);
+                    ctx.fillStyle = "#e2e8f0";
+                    ctx.fill();
+                }
+            }
         }
 
         const projectiles = Array.isArray(stateData.projectiles)
