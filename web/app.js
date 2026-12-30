@@ -9,6 +9,7 @@
     const pauseButton = document.getElementById("pause");
     const stepButton = document.getElementById("step");
     const resetButton = document.getElementById("reset");
+    const inputLogButton = document.getElementById("input-log");
     const statusEl = document.getElementById("status");
     const grappleEl = document.getElementById("grapple");
 
@@ -24,6 +25,9 @@
     let tick = 0;
     let tps = Number(tpsInput.value) || DEFAULT_TPS;
     let paused = false;
+    let logBaseTick = null;
+    let logStartState = null;
+    let logBits = [];
 
     const KEY_BITS = {
         KeyI: 4, // up
@@ -94,6 +98,17 @@
         if (msg.map) mapData = msg.map;
         if (msg.exact) exactState = msg.exact;
         if (msg.fast) fastState = msg.fast;
+        if (msg.fullState) {
+            logBaseTick = tick;
+            logStartState = msg.fullState;
+            logBits = [];
+        } else if (msg.type === "state" && logBaseTick !== null) {
+            const index = msg.tick - logBaseTick - 1;
+            if (index >= 0) {
+                logBits[index] =
+                    typeof msg.inputBits === "number" ? msg.inputBits : 0;
+            }
+        }
         if (msg.bodies) exactState.bodies = msg.bodies;
         if (msg.discs) exactState.discs = msg.discs;
         if (msg.projectiles) exactState.projectiles = msg.projectiles;
@@ -391,6 +406,40 @@
     resetButton.addEventListener("click", function () {
         send({ type: "reset" });
     });
+
+    function produceInputLog() {
+        const startTick = logBaseTick === null ? 0 : logBaseTick;
+        const count = Math.max(0, tick - startTick);
+        const bits = new Array(count);
+        for (let i = 0; i < count; i++) {
+            bits[i] =
+                typeof logBits[i] === "number"
+                    ? logBits[i]
+                    : i > 0
+                      ? bits[i - 1]
+                      : 0;
+        }
+        const log = {
+            tps: tps,
+            startTick: startTick,
+            endTick: tick,
+            bits: bits,
+        };
+        if (logStartState !== null) log.startState = logStartState;
+        const blob = new Blob([JSON.stringify(log)], {
+            type: "application/json",
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "input_log_" + startTick + "_" + tick + ".json";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    inputLogButton.addEventListener("click", produceInputLog);
 
     updateToolbar();
     render();
