@@ -32,6 +32,7 @@ impl World {
             fixed_pairs: None,
             map_fixed: None,
             fixture_layout_valid: false,
+            joints_fresh: false,
             map_fixed_key: 0,
             map_fixed_key_valid: false,
             disabled_collision: Vec::new(),
@@ -155,6 +156,11 @@ impl World {
         self.position_iterations = POSITION_ITERATIONS;
         self.auto_joint_gameplay = true;
         self.disabled_collision.clear();
+        self.joints_fresh = false;
+    }
+
+    pub(crate) fn mark_joints_fresh(&mut self) {
+        self.joints_fresh = true;
     }
 
     /// Reference `b2Contact.Update`: copy warm-start impulses from the previous
@@ -202,7 +208,7 @@ impl World {
     /// Recompute the global fixture offsets and the dense pair-matrix size
     /// after bodies have been created for this step.
     fn rebuild_fixture_index(&mut self) {
-        if self.fast_contacts && self.fixture_layout_valid {
+        if self.fixture_layout_valid {
             return;
         }
         self.fixture_offsets.clear();
@@ -1023,8 +1029,11 @@ impl World {
             for b in &self.bodies {
                 self.step_initial.push((b.pos, b.angle));
             }
+        }
+        if !self.joints_fresh {
             self.reset_joints();
         }
+        self.joints_fresh = false;
         self.rebuild_disabled_collision_pairs();
         self.rebuild_fixture_index();
         if self.fixed_pairs.is_none() {

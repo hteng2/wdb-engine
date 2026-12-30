@@ -1443,8 +1443,11 @@ pub struct World {
     /// map body/proxy indices; installed with a per-step offset).
     map_fixed: Option<FixedPairs>,
     /// True while `fixture_offsets`/`fixture_count` match the current body
-    /// fixture layout (fast-engine setup reuse).
+    /// fixture layout.
     fixture_layout_valid: bool,
+    /// Set by the typed step after rebuilding all joints with fresh impulse
+    /// state, letting `step_with_begin` skip `reset_joints`.
+    joints_fresh: bool,
     map_fixed_key: u64,
     map_fixed_key_valid: bool,
     /// Body pairs that cannot collide because of a joint (refreshed per tick).

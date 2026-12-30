@@ -25,7 +25,6 @@ pub(super) fn step_typed(
     let StepScratch {
         map_bodies,
         joint_handles,
-        engine_to_map,
         cap_zone_marks,
         discs,
         arrow_bodies,
@@ -1039,13 +1038,6 @@ pub(super) fn step_typed(
 
     // ---- Per-disc input actions ----
     new_projectiles.clear();
-    engine_to_map.clear();
-    engine_to_map.resize(world.bodies.len(), None);
-    for (mi, &eb) in map_bodies.iter().enumerate() {
-        if let Some(e) = eb {
-            engine_to_map[e] = Some(mi);
-        }
-    }
     if unfreeze_timer_in == -1 {
         for i in 0..discs.len() {
             let Some(disc) = discs[i].as_mut() else {
@@ -1366,7 +1358,8 @@ pub(super) fn step_typed(
                             .trig
                             .rot_neg(world_point - world.bodies[body_index].pos);
                         let rope_length = (disc_position - world_point).len();
-                        if let Some(map_body_id) = engine_to_map.get(body_index).copied().flatten()
+                        if let Some(map_body_id) =
+                            map_bodies.iter().position(|&e| e == Some(body_index))
                         {
                             disc.pending_swing = Some(SwingNew {
                                 map_body: map_body_id,
@@ -1427,6 +1420,7 @@ pub(super) fn step_typed(
             body.fast_mode = true;
         }
     }
+    world.mark_joints_fresh();
     let cache_ref: &StepCache = cache;
     cap_zone_events.clear();
     team_goal_events.clear();
@@ -1788,10 +1782,10 @@ pub(super) fn step_typed(
     }
 
     // ---- Out-of-bounds deaths (type 4) ----
+    let center = V2::new(365.0 / ppm, 250.0 / ppm);
     for disc in discs.iter_mut().flatten() {
         let pos = world.bodies[disc.body_index].pos;
         let too_low = pos.y > 500.0 / ppm;
-        let center = V2::new(365.0 / ppm, 250.0 / ppm);
         let too_far = (pos - center).len() > 850.0 / ppm;
         if too_low || too_far {
             disc.death_reason = Some(4);
