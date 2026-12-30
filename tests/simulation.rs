@@ -470,6 +470,59 @@ fn wdb_disc_wall_corner_impact_fast() {
     );
 }
 
+/// Red player starts on the inner face of the right wall just above its
+/// bottom corner and grapples onto the wall (action2 held). Gravity drops the
+/// player into the corner, where it repeatedly hits the corner and bounces.
+/// The fast engine diverges from the exact engine at the corner.
+#[test]
+fn wdb_wall_corner_grapple_fast() {
+    let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
+    if !wdb.exists() {
+        return;
+    }
+    let map = MapFile::load(wdb).expect("WDB map");
+    let gs = json!({
+        "map": "", "gt": 2, "wl": 3, "q": false, "tl": false, "tea": true,
+        "ga": "b", "mo": "sp", "bal": []
+    });
+    let players = json!([{"id": 0, "team": 3}, {"id": 1, "team": 2}]);
+    let mut initial = create_new_state(&players, &map, 0, None, &gs, false, false);
+    initial["ftu"] = json!(-1);
+    initial["fte"] = json!(-1);
+    let ppm = map.physics.ppm;
+    // Right wall inner face x and bottom edge y in world units.
+    let wall_left = (355.0 - 12.5 + 365.0) / ppm;
+    let wall_bottom = (-134.0 + 208.5 + 250.0) / ppm;
+    // Player center sits on the wall just above the bottom corner.
+    initial["discs"][1]["x"] = json!(wall_left - 0.25);
+    initial["discs"][1]["y"] = json!(wall_bottom - 0.25);
+    let blue = Some(SimInput::default());
+    let red = Some(SimInput {
+        action2: true,
+        ..Default::default()
+    });
+    let inputs = vec![vec![blue, red]; 160];
+    // Sanity: the player grappled and dropped into the wall corner.
+    let admin = json!({});
+    let mut sim = Simulation::new(&initial, &map, &gs, &admin);
+    let mut max_y = initial["discs"][1]["y"].as_f64().unwrap();
+    let mut grappled = false;
+    for inputs in &inputs {
+        sim.step(inputs, &map);
+        let out = sim.to_value();
+        if out["discs"][1]["swing"].is_object() {
+            grappled = true;
+        }
+        max_y = max_y.max(out["discs"][1]["y"].as_f64().unwrap());
+    }
+    assert!(grappled, "red disc should have grappled onto the wall");
+    assert!(
+        max_y > wall_bottom,
+        "red disc should have dropped into the wall corner"
+    );
+    diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, 10.0);
+}
+
 fn test_map(extra_fixture: &str, extra_body: &str, extra_shapes: &str, cap: &str) -> MapFile {
     let json = format!(
         r#"{{
