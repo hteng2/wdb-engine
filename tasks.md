@@ -113,6 +113,15 @@ each task; report benchmarked performance every 5th task.
       4.8805B → 4.8424B (**−0.8%**).
     - Parity: full `cargo test` + `work/check_replays.sh` (all 21 replays match).
 
+- [x] **19. Hardware floor for `js_round`.**
+    - Replaced the libm `floor` call in `js_round`'s bounded finite path with
+      an x86_64 `roundsd` inline-asm instruction (9 = round down), with a
+      portable `f64::floor` fallback on other architectures.
+    - 20-iteration stat run: instructions 14.691B → 14.333B (**−2.4%**); cycles
+      4.8424B → 4.7736B (**−1.4%**).
+    - Parity: full `cargo test`, `work/check_replays.sh`, and 200-tick 2v2 JS
+      long-parity checkpoint match.
+
 ## Open tasks
 
 - [x] **8. Optimize dynamic-tree rebuild/insertion (broadphase).** - Specialized `DynamicTree::insert_leaf` with const-generic margin
@@ -152,9 +161,9 @@ each task; report benchmarked performance every 5th task.
       (Attempted flat CSR adjacency: regressed ~0.7% instructions / 1.2% cycles;
       reverted.)
 
-## Latest profile snapshot (after task 15)
+## Latest profile snapshot (after task 19)
 
-- 20-iteration stat run: 4.8805B cycles, 14.709B instructions (task 6 baseline:
+- 20-iteration stat run: 4.7736B cycles, 14.333B instructions (task 6 baseline:
   5.2295B / 15.629B); cycles fluctuate, prefer instructions and relative
   symbol shares.
 - Top symbols: `step_typed` 11.96%, `insert_leaf::<false,true>` 7.37%,

@@ -32,6 +32,27 @@ const PENETRATION_PERCENT: f64 = 0.2; // b2_contactBaumgarte
 const MAX_LINEAR_CORRECTION: f64 = 0.2;
 const RESTITUTION_THRESHOLD: f64 = 0.0001; // b2_velocityThreshold (modified)
 
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn floor_fast(x: f64) -> f64 {
+    let out: f64;
+    unsafe {
+        std::arch::asm!(
+            "roundsd {out}, {x}, 9",
+            out = lateout(xmm_reg) out,
+            x = in(xmm_reg) x,
+            options(pure, nomem, nostack)
+        );
+    }
+    out
+}
+
+#[cfg(not(target_arch = "x86_64"))]
+#[inline(always)]
+fn floor_fast(x: f64) -> f64 {
+    x.floor()
+}
+
 pub(crate) fn js_round(x: f64) -> f64 {
     if !x.is_finite() || x == 0.0 {
         return x.floor();
@@ -42,7 +63,7 @@ pub(crate) fn js_round(x: f64) -> f64 {
     // For finite values in this range `floor` gives the truncation-toward-
     // negative-infinity integer directly (bit-identical to the old
     // cast-to-i64 + adjust sequence).
-    let f = x.floor();
+    let f = floor_fast(x);
     if x - f >= 0.5 {
         f + 1.0
     } else {
