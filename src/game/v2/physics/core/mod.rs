@@ -408,9 +408,12 @@ impl LocalShape {
                 let mut max = V2::new(f64::MIN, f64::MIN);
                 // Precomputed verts are stored in [ (hx,-hy), (hx,hy),
                 // (-hx,hy), (-hx,-hy) ] order; the reference AABB loop visits
-                // [ (-hx,-hy), (hx,-hy), (hx,hy), (-hx,hy) ].
-                for &idx in &[3usize, 0, 1, 2] {
-                    let v = poly.verts[idx];
+                // [ (-hx,-hy), (hx,-hy), (hx,hy), (-hx,hy) ]. Box shapes are
+                // always built by `new_box` with exactly four vertices.
+                let verts = poly.verts.as_ptr();
+                for idx in [3usize, 0, 1, 2] {
+                    // SAFETY: `new_box` always pushes four vertices.
+                    let v = unsafe { *verts.add(idx) };
                     let px = pos.x + (v.x * cos - v.y * sin);
                     let py = pos.y + (v.x * sin + v.y * cos);
                     if px < min.x {

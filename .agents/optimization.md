@@ -57,6 +57,12 @@ equality on every replay frame. Profile with callgrind on one 1v2 replay
       `synchronize_body` 3.09M -> 2.63M instructions (-14.9%); step loop
       29.03M -> 28.57M (-1.58%); total 50.81M -> 50.35M; all 21 replays
       bit-identical.
+- [x] **V2-6. Remove box AABB vertex bounds checks.** `LocalShape::Box`
+      shapes are always built with exactly four vertices, so the hot box AABB
+      vertex loop reads them through a raw pointer instead of bounds-checked
+      slice indexing. Replay 393347: rebuild 7.00M -> 6.88M instructions;
+      step loop 28.57M -> 28.50M; total 50.35M -> 50.27M; all 21 replays
+      bit-identical.
 - [ ] Remove remaining duplicate map-descriptor/state work between
       `CompiledMap`, `MapRuntime`, and `V2State` where it is not observable.
 - [ ] Optimize dynamic-tree rebuild/query while preserving exact DFS discovery
