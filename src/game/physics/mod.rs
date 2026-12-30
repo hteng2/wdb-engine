@@ -787,8 +787,6 @@ pub struct Body {
     pub arrow_team: u32,
     pub density_scale: f64,
     pub fixtures: FixtureList,
-    /// Fast-engine mode: reuse cached trig for negligible angle deltas.
-    pub fast_mode: bool,
 }
 
 impl Default for Body {
@@ -831,7 +829,6 @@ impl Default for Body {
             arrow_team: 0,
             density_scale: 1.0,
             fixtures: FixtureList::new(),
-            fast_mode: false,
         }
     }
 }
@@ -887,12 +884,9 @@ impl Body {
     pub fn sync_from_center(&mut self, center: V2, angle: f64) {
         self.center = center;
         if angle.to_bits() != self.angle.to_bits() {
-            let skip_trig = self.fast_mode && (angle - self.angle).abs() < 1e-6;
             self.angle = angle;
-            if !skip_trig {
-                self.trig = Trig::from_angle(angle);
-                self.center_offset = self.trig.rot(self.local_center);
-            }
+            self.trig = Trig::from_angle(angle);
+            self.center_offset = self.trig.rot(self.local_center);
         }
         self.pos = center - self.center_offset;
     }
@@ -927,7 +921,6 @@ impl Body {
         self.damping_lin = 0.0;
         self.damping_ang = 0.0;
         self.fixed_rotation = false;
-        self.fast_mode = false;
         self.constant_force = V2::default();
         self.collide_players = true;
         self.group_mask = 0b1111;

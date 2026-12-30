@@ -481,6 +481,36 @@ fn wdb_web_input_log_423_fast() {
     diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, tolerance);
 }
 
+/// Replays input_log_0_197.json (web app default WDB state, tps 30, 197 ticks).
+/// Small per-step trig skips on the floor/ball must not accumulate into a
+/// different trajectory during the floor grapple.
+#[test]
+fn wdb_web_input_log_197_fast() {
+    let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
+    if !wdb.exists() {
+        return;
+    }
+    let map = MapFile::load(wdb).expect("WDB map");
+    let gs = json!({
+        "map": "", "gt": 2, "wl": 999, "q": false, "tl": false, "tea": false,
+        "ga": "b", "mo": "sp", "bal": [], "maps": [1]
+    });
+    let players = json!([{"id": 0, "team": 2}]);
+    let mut initial = create_new_state(&players, &map, 0, None, &gs, false, false);
+    initial["ftu"] = json!(-1);
+    initial["fte"] = json!(-1);
+    let inputs: Vec<Vec<Option<SimInput>>> = include_str!("data/wdb_input_log_0_197_bits.txt")
+        .split_whitespace()
+        .map(|bits| {
+            vec![Some(SimInput::from_bits(
+                bits.parse::<u8>().expect("valid input bits"),
+            ))]
+        })
+        .collect();
+    let tolerance = 10.0 / map.physics.ppm;
+    diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, tolerance);
+}
+
 /// A disc at max speed into a ramp/floor stays accurate within the 1% / 10 px
 /// fast-engine tolerance.
 #[test]

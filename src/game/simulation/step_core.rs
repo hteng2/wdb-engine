@@ -413,12 +413,9 @@ pub(super) fn step_typed(
                 || angle.to_bits() != body.angle.to_bits();
             body.pos = position;
             if angle.to_bits() != body.angle.to_bits() {
-                let skip_trig = fast_contacts && (angle - body.angle).abs() < 1e-6;
                 body.angle = angle;
-                if !skip_trig {
-                    body.trig = Trig::from_angle(angle);
-                    body.center_offset = body.trig.rot(body.local_center);
-                }
+                body.trig = Trig::from_angle(angle);
+                body.center_offset = body.trig.rot(body.local_center);
             }
             if needs_static_override {
                 // The map's cached static AABB was built at the map transform;
@@ -1415,11 +1412,6 @@ pub(super) fn step_typed(
     }
 
     // ---- Step the world (only when the match is running) ----
-    if fast_contacts {
-        for body in &mut world.bodies {
-            body.fast_mode = true;
-        }
-    }
     world.mark_joints_fresh();
     let cache_ref: &StepCache = cache;
     cap_zone_events.clear();
