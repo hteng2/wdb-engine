@@ -216,9 +216,13 @@ pinned to CPU 0. Baseline 20-iteration stat run:
       the rebuild's tight AABBs directly. - 20-iteration stat run: cycles 3.422B → 3.335B (**−2.5%**); instructions
       10.828B → 10.721B (**−1.0%**). - Accuracy metrics unchanged; full tests and all 21 exact replay parity
       checks match.
-- [ ] **F4. Fast flat broadphase query/rebuild optimization.**
-      Target: `rebuild` layout rescan/trig, `synchronize_body` fat-AABB update,
-      flat broadphase scan bounds checking.
+- [x] **F4. Fast flat broadphase query/rebuild optimization.** - Used current body pose/trig in the flat rebuild (fast mode has no
+      step_initial snapshot), slice-based flat query scanning, and fast
+      `synchronize_body` tests `a2` against the fat AABB before computing the
+      union (node already contains `a1`). - Rejected `fixture_layout_valid` shortcut for skipping the broadphase
+      layout scan: stale `flat_dynamic` entries after resets panicked tests. - 20-iteration stat run: cycles 3.335B → 3.337B (neutral); instructions
+      10.721B → 10.645B (**−0.7%**). - Accuracy metrics unchanged; full tests and all 21 exact replay parity
+      checks match.
 - [ ] **F5. Fast-mode solver/joint hot-path micro-optimizations.**
 
 ### Milestone (after F5)

@@ -1920,8 +1920,9 @@ fn broadphase_query(
     mut f: impl FnMut(usize),
 ) {
     if flat {
-        for pi in 0..proxy_count {
-            if tree.nodes[pi].aabb.overlap(aabb) {
+        let count = proxy_count.min(tree.nodes.len());
+        for (pi, node) in tree.nodes[..count].iter().enumerate() {
+            if node.aabb.overlap(aabb) {
                 f(pi);
             }
         }
@@ -2197,18 +2198,10 @@ impl StepBroadphase {
                     if bi != cur_bi {
                         cur_bi = bi;
                         let b = &world.bodies[bi];
-                        (pos, angle) = world
-                            .step_initial
-                            .get(bi)
-                            .copied()
-                            .unwrap_or((b.pos, b.angle));
-                        if angle == b.angle {
-                            cos = b.trig.cos;
-                            sin = b.trig.sin;
-                        } else {
-                            cos = safe_cos(angle);
-                            sin = safe_sin(angle);
-                        }
+                        pos = b.pos;
+                        angle = b.angle;
+                        cos = b.trig.cos;
+                        sin = b.trig.sin;
                     }
                     let f = &world.bodies[bi].fixtures[fi];
                     let (lo, hi) = f.shape.aabb_with_trig(pos, angle, cos, sin);
@@ -2441,11 +2434,14 @@ impl StepBroadphase {
                 let (lo2, hi2) = f.shape.aabb_with_trig(pos2, angle2, cos2, sin2);
                 BroadAabb::new(lo2, hi2)
             };
-            let combined = BroadAabb::combine(a1, a2);
             let moved = if self.flat {
-                if self.tree.nodes[leaf].aabb.contains(&combined) {
+                // The rebuild fat box already contains `a1`; only `a2` can
+                // extend past it, so test that first and avoid the union on
+                // the common stationary case.
+                if self.tree.nodes[leaf].aabb.contains(&a2) {
                     false
                 } else {
+                    let combined = BroadAabb::combine(a1, a2);
                     // Fast engine: keep the fat AABB tight (0.1 margin only);
                     // the displacement-expanded fat box creates large
                     // candidate sets for fast-moving discs.
@@ -2458,6 +2454,7 @@ impl StepBroadphase {
                     true
                 }
             } else {
+                let combined = BroadAabb::combine(a1, a2);
                 self.tree.move_proxy(leaf, combined, displacement)
             };
             if moved {
