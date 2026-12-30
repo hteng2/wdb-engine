@@ -1,0 +1,48 @@
+# Optimization tasks
+
+Profiles use 21 unique replays with full input streams, 100 iterations, pinned
+to CPU 0, `perf record -e cpu_core/cycles/u -F 4000`, bench profile with debug
+symbols. Benchmarks stay separate from tests. Profile before and after each
+task; report benchmarked performance every 5th task.
+
+## Open tasks
+
+### Exact engine
+
+- [ ] **11. Remaining game-state/world integration.** `step_typed` 11.32% +
+      `step_with_begin` closure 3.05% (~14.4%); split per-tick setup, joint
+      setup, post-solve work, and state readback/writeback.
+- [ ] **12. TOI/GJK follow-up.** `compute_toi_pair` 4.39% +
+      `distance_gjk` 2.82% (~7.2%); root-find/separation evaluation and GJK
+      simplex work.
+- [ ] **14. Position solver follow-up.** `solve_contact_position` 6.28% +
+      `solve_joint_position` 4.66% (~10.9%) after the first-pass cleanup.
+- [ ] **16. Investigate `step_typed` hot loop details.** `step_typed` is still
+      ~11.9% with `step_with_begin` closure ~3.3%; use line-level attribution to
+      split per-disc parsing, joint setup, contact callbacks, and state writeback.
+- [ ] **17. Optimize island building.** `build_islands_into` ~2.2%; reduce
+      adjacency/vector-push overhead while preserving expansion order.
+      (Attempted flat CSR adjacency: regressed ~0.7% instructions / 1.2% cycles;
+      reverted.)
+
+### Fast engine
+
+- No open tasks currently. Current profile hotspots remain `step_typed` ~18%,
+  `solve_contact_position` ~8%, `solve_joint_position` ~6%,
+  `detect_contacts` ~4%, `synchronize_body` ~4%, `__sincos_fma` ~4%,
+  `distance_gjk` ~3.7%.
+
+## Validation checklist per task
+
+- [ ] `cargo build --release --offline --all-targets`
+- [ ] `cargo test --offline` (tests, including parity checks)
+- [ ] Replay parity: `work/check_replays.sh` (every unique replay, exact vs
+      generic reference; must end with all replays matching)
+- [ ] Fast accuracy: synthetic 10 px tolerance tests pass; replay 60-tick
+      rewind/presence metrics do not regress
+- [ ] 200-tick 2v2 JS long-parity checkpoint match when physics/broadphase
+      changes
+- [ ] Throughput before/after on `replay_throughput --engine exact|fast`
+      (benchmarks separate from tests)
+- [ ] Profile again with `perf record -e cpu_core/cycles/u -F 4000`
+- [ ] Commit after every task (one commit per task)

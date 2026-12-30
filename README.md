@@ -43,7 +43,7 @@ work/                         JS reference harnesses, checkpoints, map fixtures
 docs/                         map format / parity notes
 API.md                        simulation API and 60-step rollout examples
 .agents/NOTES.md              engine/physics findings and optimization notes
-.agents/tasks.md              optimization task log
+.agents/optimization.md        optimization task log
 ```
 
 ## Browser game
