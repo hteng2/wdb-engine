@@ -387,12 +387,12 @@ fn wdb_ball_grapple_y150() {
     diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, 10.0);
 }
 
-/// Matches the web app setup: the deathball starts at its map spawn in mid-air
-/// above the floor and spinning, and a single red player above-right of it
-/// enters grapple (action2). There is no side-wall or ball-wall contact; the
-/// fast engine diverges from the exact engine after grapple entry.
+/// Replays the input log recorded from the web app, starting from the web
+/// server's default WDB state. The player grapples the ball, swings into the
+/// centre barrier, and the ball picks up spin; the fast engine then diverges
+/// from the exact engine.
 #[test]
-fn wdb_spinning_ball_grapple_entry_fast() {
+fn wdb_spinning_ball_web_input_log_fast() {
     let wdb = std::path::Path::new("../wdb-experiments/WDB.json");
     if !wdb.exists() {
         return;
@@ -407,30 +407,15 @@ fn wdb_spinning_ball_grapple_entry_fast() {
     let mut initial = create_new_state(&players, &map, 0, None, &gs, false, false);
     initial["ftu"] = json!(-1);
     initial["fte"] = json!(-1);
-    let ball_p = initial["physics"]["bodies"][2]["p"].clone();
-    let bx = ball_p[0].as_f64().unwrap();
-    let by = ball_p[1].as_f64().unwrap();
-    initial["physics"]["bodies"][2]["lv"] = json!([0.0, 0.0]);
-    initial["physics"]["bodies"][2]["av"] = json!(40.0);
-    // Red player starts above-right of the ball, not swinging.
-    initial["discs"][0]["x"] = json!(bx + 1.5);
-    initial["discs"][0]["y"] = json!(by - 3.5);
-    initial["discs"][0]["xv"] = json!(0.0);
-    initial["discs"][0]["yv"] = json!(0.0);
-    let red = Some(SimInput {
-        action2: true,
-        ..Default::default()
-    });
-    let inputs = vec![vec![red]; 160];
-    // Sanity: the player enters grapple on the spinning ball.
-    let admin = json!({});
-    let mut sim = Simulation::new(&initial, &map, &gs, &admin);
-    sim.step(&inputs[0], &map);
-    let out = sim.to_value();
-    assert!(
-        out["discs"][0]["swing"].is_object(),
-        "red player should have entered grapple"
-    );
+    // Input bits per tick from input_log_0_223.json (tps 30, ticks 1..=223).
+    let inputs: Vec<Vec<Option<SimInput>>> = include_str!("data/wdb_spinning_ball_bits.txt")
+        .split_whitespace()
+        .map(|bits| {
+            vec![Some(SimInput::from_bits(
+                bits.parse::<u8>().expect("valid input bits"),
+            ))]
+        })
+        .collect();
     diff_scenario_exact_and_fast(&map, &gs, &initial, &inputs, 10.0);
 }
 
