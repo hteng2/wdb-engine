@@ -40,6 +40,14 @@ equality on every replay frame. Profile with callgrind on one 1v2 replay
       instead of reparsing normalized map physics JSON every reset. 1v2
       replay ~298–305k -> ~316k ticks/s (+5–6%); callgrind instructions
       54.38M -> 51.27M; all 21 replays bit-identical.
+- [x] **V2-4. Conservative rotating-box TOI reject.** Extend the circle-vs-box
+      `fast_toi_swept_reject` path to non-static boxes with orientation drift
+      by inflating the box with a proven projection-error bound instead of
+      requiring bitwise-equal sweep angles. Floors were previously falling
+      through to full GJK TOI because of tiny angle drift. Replay 393347:
+      `compute_toi_pair` 2.70M -> 2.03M instructions (-24.6%); step loop
+      29.49M -> 29.03M (-1.54%); total 51.27M -> 50.81M; all 21 replays
+      bit-identical.
 - [ ] Remove remaining duplicate map-descriptor/state work between
       `CompiledMap`, `MapRuntime`, and `V2State` where it is not observable.
 - [ ] Optimize dynamic-tree rebuild/query while preserving exact DFS discovery

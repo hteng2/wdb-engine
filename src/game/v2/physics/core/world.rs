@@ -3318,17 +3318,31 @@ impl World {
                 if poly.normals.len() < 2 {
                     return false;
                 }
-                let (origin0, origin1) = if other.kind == BodyKind::Static {
-                    (other.pos, other.pos)
+                let (origin0, origin1, margin) = if other.kind == BodyKind::Static {
+                    (other.pos, other.pos, 0.0)
                 } else {
-                    // Translating box (frozen/constant orientation) only.
-                    if other.angle.to_bits() != other.sweep_angle0.to_bits()
-                        || other.angle.to_bits() != other.sweep_end_angle.to_bits()
-                    {
-                        return false;
-                    }
                     let offset = other.trig.rot(other.local_center);
-                    (other.sweep_pos0 - offset, other.sweep_end - offset)
+                    let origin0 = other.sweep_pos0 - offset;
+                    let origin1 = other.sweep_end - offset;
+                    if other.angle.to_bits() == other.sweep_angle0.to_bits()
+                        && other.angle.to_bits() == other.sweep_end_angle.to_bits()
+                    {
+                        (origin0, origin1, 0.0)
+                    } else {
+                        // The box orientation is treated as fixed at `other.trig`.
+                        // Over the sweep, a local axis can rotate by at most
+                        // `delta` radians, changing a projection of a relative
+                        // vector by at most `delta * |relative|`. Inflate the box
+                        // by that bound (plus a small roundoff cushion) so a
+                        // miss remains a proof of no impact for the rotating box.
+                        let delta = (other.sweep_angle0 - other.angle)
+                            .abs()
+                            .max((other.sweep_end_angle - other.angle).abs());
+                        let r0 = (p0 - other.sweep_pos0).len();
+                        let r1 = (p1 - other.sweep_end).len();
+                        let margin = r0.max(r1) * delta * 1.01 + 1e-9;
+                        (origin0, origin1, margin)
+                    }
                 };
                 let local = |p: V2, origin: V2| -> V2 {
                     let q = other.trig.rot_neg(p - origin) - *c;
@@ -3336,7 +3350,7 @@ impl World {
                 };
                 let a0 = local(p0, origin0);
                 let a1 = local(p1, origin1);
-                let radius = radius + POLY_RADIUS;
+                let radius = radius + POLY_RADIUS + margin;
                 let lo = V2::new(-half.x - radius, -half.y - radius);
                 let hi = V2::new(half.x + radius, half.y + radius);
                 !segment_hits_aabb(a0, a1, lo, hi)
