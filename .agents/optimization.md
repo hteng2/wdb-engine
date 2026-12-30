@@ -21,6 +21,23 @@ task; report benchmarked performance every 5th task.
       `solve_joint_position` 4.1% (~10.6%); inline/equalized-mass micro-pass
       done, further solver reductions remain.
 
+### V2 engine
+
+V2 is bit-identical to exact and currently matches exact throughput. Optimize
+only with changes verified against exact equality on every replay frame.
+
+- [ ] Profile V2 (`perf record -e cpu_core/cycles/u -F 4000`) and target the
+      top step_core, dynamics-tree broadphase, contact position solver, joint
+      position solver, and TOI/GJK hotspots.
+- [ ] Remove remaining duplicate map-descriptor/state work between
+      `CompiledMap`, `MapRuntime`, and `V2State` where it is not observable.
+- [ ] Optimize dynamic-tree rebuild/query while preserving exact DFS discovery
+      order and reference fat-AABB behavior.
+- [ ] Reduce per-contact/per-joint solver indexing and redundant trig work
+      without changing arithmetic order.
+- [ ] Evaluate compiled-map static candidate tables and no-op elision only
+      when bitwise-equivalent.
+
 ### Fast engine
 
 - No open tasks currently. Current profile hotspots remain `step_typed` ~18%,
