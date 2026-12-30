@@ -137,17 +137,29 @@ node work/bench_js_replays.js --iters 10
 
 ## Performance
 
-The table below is retained from the earlier 21-replay subset as a historical
-reference; `replays/` now contains the filtered 9,647-replay dataset. Re-run
-`replay_throughput --engine all --iters 10` for current V1/V2 numbers.
+Current V1/V2 throughput on the 21-replay subset used by the historical JS
+comparison below, measured with `replay_throughput --engine all --iters 10` on
+the machine above:
 
-| Team size | Replays | Frames | JS (ticks/s) | V1 (ticks/s) | V1 vs JS |
+| Team size | Replays | Frames | V1 (ticks/s) | V2 (ticks/s) | V2 vs V1 |
 | --------- | ------: | -----: | -----------: | -----------: | -------: |
-| 1v1       |       1 |    450 |        3,746 |      303,033 |      81× |
-| 1v2       |       1 |    437 |        3,689 |      292,966 |      79× |
-| 2v2       |       2 |    900 |        3,428 |      240,333 |      70× |
-| 2v3       |       8 |  3,354 |        3,139 |      195,133 |      62× |
-| 3v3       |       9 |  3,683 |        2,810 |      150,989 |      54× |
+| 1v1       |       1 |    450 |      166,458 |      174,658 |    1.05× |
+| 1v2       |       1 |    437 |      156,634 |      161,883 |    1.03× |
+| 2v2       |       2 |    900 |      128,758 |      134,625 |    1.05× |
+| 2v3       |       8 |  3,354 |      105,271 |      109,783 |    1.04× |
+| 3v3       |       9 |  3,683 |       82,405 |       85,360 |    1.04× |
+
+V2 is consistently ~3–5% faster than V1 while remaining bit-identical. The
+table below is retained from the earlier 21-replay JS reference run;
+`replays/` now contains the filtered 9,647-replay dataset.
+
+| Team size | Replays | Frames | JS (ticks/s) | Historical V1 (ticks/s) | V1 vs JS |
+| --------- | ------: | -----: | -----------: | ----------------------: | -------: |
+| 1v1       |       1 |    450 |        3,746 |                 303,033 |      81× |
+| 1v2       |       1 |    437 |        3,689 |                 292,966 |      79× |
+| 2v2       |       2 |    900 |        3,428 |                 240,333 |      70× |
+| 2v3       |       8 |  3,354 |        3,139 |                 195,133 |      62× |
+| 3v3       |       9 |  3,683 |        2,810 |                 150,989 |      54× |
 
 - **JS** is the reference `GameState.step` running in Node/V8.
 - **V1** (`V1Simulation`) is the reference-compatible engine, bit-identical to
