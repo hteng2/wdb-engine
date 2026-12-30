@@ -1,10 +1,8 @@
 (function () {
     "use strict";
 
-    const canvasExact = document.getElementById("canvas-exact");
-    const ctxExact = canvasExact.getContext("2d");
-    const canvasFast = document.getElementById("canvas-fast");
-    const ctxFast = canvasFast.getContext("2d");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
     const tpsInput = document.getElementById("tps");
     const pauseButton = document.getElementById("pause");
     const stepButton = document.getElementById("step");
@@ -322,7 +320,7 @@
         }
     }
 
-    function resetCanvas(ctx, canvas) {
+    function render() {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = "#0f172a";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -330,25 +328,25 @@
             ctx.fillStyle = "#64748b";
             ctx.font = "16px system-ui, sans-serif";
             ctx.fillText("Waiting for server…", 20, 30);
-            return false;
+            return;
         }
-        return true;
-    }
 
-    function renderSim(ctx, canvas, state, cache) {
-        if (!resetCanvas(ctx, canvas)) return;
+        const cache = getMapCache();
         // State coordinates are (map_pixels + (365, 250)) / ppm, so multiplying by
         // ppm maps directly to the 730x500 canvas in screen pixels.
         ctx.setTransform(cache.ppm, 0, 0, cache.ppm, 0, 0);
-        drawMap(ctx, cache, state.bodies);
-        drawDiscs(ctx, state);
-        drawProjectiles(ctx, state);
-    }
-
-    function render() {
-        const cache = mapData ? getMapCache() : null;
-        renderSim(ctxExact, canvasExact, exactState, cache);
-        renderSim(ctxFast, canvasFast, fastState, cache);
+        // Draw the map for both engines before the discs so the fast map ghost
+        // cannot wash out the exact discs.
+        drawMap(ctx, cache, exactState.bodies);
+        ctx.globalAlpha = 0.5;
+        drawMap(ctx, cache, fastState.bodies);
+        ctx.globalAlpha = 1;
+        drawDiscs(ctx, exactState);
+        drawProjectiles(ctx, exactState);
+        ctx.globalAlpha = 0.5;
+        drawDiscs(ctx, fastState);
+        drawProjectiles(ctx, fastState);
+        ctx.globalAlpha = 1;
     }
 
     // -----------------------------------------------------------------------
